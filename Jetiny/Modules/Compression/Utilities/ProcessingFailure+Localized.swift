@@ -1,0 +1,51 @@
+import Foundation
+
+// MARK: - Presentation
+
+/// Translation layer for `ProcessingFailure`.
+///
+/// This is the only place where a processing failure becomes human-readable text.
+/// Keeping it out of the services means the services carry no language, and their
+/// tests can assert on cases instead of on strings.
+extension ProcessingFailure {
+    var userMessage: String {
+        switch self {
+        // Image
+        case .cannotReadImage:            L("無法讀取圖片檔案")
+        case .cannotDecodeImage:          L("無法解碼圖片")
+        case .cannotCreateImageOutput:    L("無法建立輸出檔案")
+        case .cannotWriteImage:           L("無法完成圖片寫入")
+        case .unsupportedOutputFormat:    L("不支援的輸出格式")
+        case .webpEncodingFailed(let detail):
+            L("WebP 編碼失敗：\(detail)")
+
+        // Video
+        case .cannotLoadVideo:            L("無法載入影片檔案")
+        case .cannotCreateVideoOutput:    L("無法建立輸出檔案")
+        case .cannotWriteVideo:           L("無法完成檔案寫入")
+        case .noFramesExtracted:          L("無法從影片中擷取任何畫面")
+
+        // Shared
+        case .outputDirectoryNotWritable: L("輸出目錄沒有寫入權限")
+        case .cloudFileNotDownloaded:     L("iCloud 檔案尚未下載，請先在 Finder 中下載此檔案")
+
+        // Already localized by its originator
+        case .underlying(let message):    message
+        }
+    }
+}
+
+// MARK: - Interop
+
+/// Lets `ProcessingFailure` still print sensibly if it escapes into a generic
+/// error path (logs, `localizedDescription` on an untyped `Error`).
+extension ProcessingFailure: LocalizedError {
+    var errorDescription: String? { userMessage }
+}
+
+extension ProcessingFailure {
+    /// Wrap an arbitrary thrown error, preserving our own cases.
+    static func wrapping(_ error: Error) -> ProcessingFailure {
+        (error as? ProcessingFailure) ?? .underlying(error.localizedDescription)
+    }
+}

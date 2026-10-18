@@ -1,0 +1,77 @@
+name: Jetiny
+options:
+  bundleIdPrefix: com.jetiny
+  developmentLanguage: zh-Hant
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+
+packages:
+  Swift-WebP:
+    url: https://github.com/ainame/Swift-WebP
+    from: "0.6.0"
+
+targets:
+  Jetiny:
+    type: application
+    platform: macOS
+    sources:
+      # 測試住在它測的那一層底下（Core/Tests、Modules/X/Tests），所以要從
+      # app target 排除 —— 否則 `import Testing` 會被編進正式產品。
+      # 這裡用萬用字元，加新模組時不需要修改這個檔案。
+      - path: Jetiny
+        excludes:
+          - "Core/Tests/**"
+          - "Modules/*/Tests/**"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jetiny.app
+        PRODUCT_NAME: Jetiny
+        MARKETING_VERSION: "1.3.3"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.graphics-design"
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Jetiny/Jetiny.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Jetiny/Jetiny.entitlements
+          # 發布前去掉除錯符號。不去掉的話，程式檔的符號表會留著建置機器上
+          # 每個原始檔與中間檔的絕對路徑（含使用者名稱），體積也多一倍。
+          # 一般的 build 不會 strip，要靠 DEPLOYMENT_POSTPROCESSING 打開。
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_INSTALLED_PRODUCT: YES
+          STRIP_STYLE: non-global
+    dependencies:
+      - package: Swift-WebP
+        product: WebP
+    entitlements:
+      path: Jetiny/Jetiny.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+    scheme:
+      testTargets:
+        - JetinyTests
+
+  JetinyTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      # 與上面的 excludes 互補。新模組只要有 Tests 資料夾就自動被收進來。
+      - path: Jetiny
+        includes:
+          - "Core/Tests/**"
+          - "Modules/*/Tests/**"
+    dependencies:
+      - target: Jetiny
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.jetiny.app.tests
