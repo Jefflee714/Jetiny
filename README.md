@@ -20,13 +20,13 @@ Original files are never overwritten: when a name is already taken, the output i
 - Input: JPEG, PNG, GIF, WebP, TIFF, BMP, HEIC, SVG, RAW (CR2, NEF, ARW, DNG, etc.), plus AVIF and JPEG XL when macOS can read them
 - Output formats: JPEG, PNG, WebP, HEIC, AVIF, ICO (HEIC and AVIF are offered only when macOS can write them)
 - ICO files hold any of 16, 24, 32, 48, 64, 128 and 256 px in one file, with transparency
-- SVG is drawn at the width you choose, up to 4,096 px. An SVG that needs images, fonts or styles from outside the file is reported instead of being converted without them
+- SVG is drawn at the width you choose, up to 4,096 px. An SVG that needs images, fonts or styles from outside the file is usually reported as failed
 - Adjustable quality (1–100%), max width, EXIF removal
 
 * 可讀入：JPEG、PNG、GIF、WebP、TIFF、BMP、HEIC、SVG、RAW（CR2、NEF、ARW、DNG 等）；macOS 支援時也能讀 AVIF 與 JPEG XL
 * 可輸出：JPEG、PNG、WebP、HEIC、AVIF、ICO（HEIC 與 AVIF 要 macOS 能寫入才會出現）
 * 一個 ICO 檔可以放 16、24、32、48、64、128、256 px 的任意組合，支援透明
-* SVG 照你設定的寬度繪製，最大 4,096 px。需要外部圖片、字型或樣式的 SVG 會回報失敗，不會轉出少東西的圖
+* SVG 照你設定的寬度繪製，最大 4,096 px。需要外部圖片、字型或樣式的 SVG 通常會回報失敗
 * 可調品質（1–100%）、最大寬度，可移除 EXIF
 
 ![Image compression settings](Screenshots/compress.png)
@@ -36,13 +36,13 @@ Original files are never overwritten: when a name is already taken, the output i
 - Animated GIF, WebP and APNG keep their frames, frame timing and loop count (up to 1,000 frames)
 - Animated WebP is usually much smaller than GIF
 - Frame rate 1–30 fps for videos, max width control
-- Frame and memory limits guard long conversions; if a conversion stops early because of them, the result says so instead of reporting success
+- A frame limit guards long conversions; if a conversion stops early because of it, the result says so instead of reporting success
 
 * 影片（MP4、MOV 與其他 macOS 能播放的格式）轉成動態 WebP 或 GIF
 * 動態 GIF、WebP、APNG 會保留每一幀、每幀的時間與循環次數（最多 1,000 幀）
 * 動態 WebP 通常比 GIF 小很多
 * 影片幀率可調 1–30 fps，也可以設最大寬度
-* 轉很長的影片時有幀數與記憶體上限；因此提早停止時會明確說明，不會當成轉好了
+* 轉很長的影片時有幀數上限；因此提早停止時會明確說明，不會當成轉好了
 
 ![Three videos converted to animated WebP](Screenshots/video.gif)
 
