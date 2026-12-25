@@ -23,6 +23,12 @@ Original files are never overwritten: when a name is already taken, the output i
 - SVG is drawn at the width you choose, up to 4,096 px. An SVG that needs images, fonts or styles from outside the file is reported instead of being converted without them
 - Adjustable quality (1–100%), max width, EXIF removal
 
+* 可讀入：JPEG、PNG、GIF、WebP、TIFF、BMP、HEIC、SVG、RAW（CR2、NEF、ARW、DNG 等）；macOS 支援時也能讀 AVIF 與 JPEG XL
+* 可輸出：JPEG、PNG、WebP、HEIC、AVIF、ICO（HEIC 與 AVIF 要 macOS 能寫入才會出現）
+* 一個 ICO 檔可以放 16、24、32、48、64、128、256 px 的任意組合，支援透明
+* SVG 照你設定的寬度繪製，最大 4,096 px。需要外部圖片、字型或樣式的 SVG 會回報失敗，不會轉出少東西的圖
+* 可調品質（1–100%）、最大寬度，可移除 EXIF
+
 ![Image compression settings](Screenshots/compress.png)
 
 ### Video & Animation / 影片與動態圖片
@@ -32,12 +38,22 @@ Original files are never overwritten: when a name is already taken, the output i
 - Frame rate 1–30 fps for videos, max width control
 - Frame and memory limits guard long conversions; if a conversion stops early because of them, the result says so instead of reporting success
 
+* 影片（MP4、MOV 與其他 macOS 能播放的格式）轉成動態 WebP 或 GIF
+* 動態 GIF、WebP、APNG 會保留每一幀、每幀的時間與循環次數（最多 1,000 幀）
+* 動態 WebP 通常比 GIF 小很多
+* 影片幀率可調 1–30 fps，也可以設最大寬度
+* 轉很長的影片時有幀數與記憶體上限；因此提早停止時會明確說明，不會當成轉好了
+
 ![Three videos converted to animated WebP](Screenshots/video.gif)
 
 ### Watermark / 自訂浮水印
 - Text watermark: custom font, size, weight, color, shadow
 - Image watermark: adjustable size, opacity
 - 9-position placement, rotation, tiling
+
+* 文字浮水印：可選字體、大小、粗細、顏色與陰影
+* 圖片浮水印：可調大小與透明度
+* 九宮格位置、旋轉、重複鋪滿整張圖片
 
 ![A text watermark repeated across a photo](Screenshots/watermark.gif)
 
@@ -50,6 +66,14 @@ Original files are never overwritten: when a name is already taken, the output i
 - Files can take over each other's names, for example when renumbering `IMG_01`–`IMG_10` in a different order
 - Case-only renames (`img` → `IMG`) work on case-insensitive disks
 
+* 格式化（文字＋分隔符＋流水號）
+* 取代文字
+* 加入前綴或後綴
+* 指定位置：從開頭或結尾數到第幾個字，插入文字、移除幾個字，或把某一側全部移除，也可以加流水號
+* 即時預覽、檔名衝突檢查、可以復原
+* 檔案之間可以互換名稱，例如把 `IMG_01`–`IMG_10` 換個順序重新編號
+* 只改大小寫（`img` → `IMG`）在不分大小寫的磁碟上也能改
+
 ![Six photos renamed at once, with a live preview](Screenshots/rename.gif)
 
 ### Uniform Layout / 統一版面
@@ -59,6 +83,13 @@ Original files are never overwritten: when a name is already taken, the output i
 - Trims whitespace built into the source images (transparent or near-white margins), so built-in margins don't make some images look smaller than others
 - Grid view to check the whole set at once, on a checkerboard, white or black background
 - Per-image adjustments for scale and offset
+
+* 把一批大小不一的圖片（例如 logo）放進同樣尺寸的版面，輸出成 PNG
+* 版面尺寸可以鎖定比例，輸出倍率可選 1×、2×、3×
+* 可設內距與九宮格對齊；圖片等比縮放到內距以內，不會變形
+* 先裁掉圖片本身的留白（透明或接近白色的邊），自帶留白的圖才不會看起來比別張小
+* 網格檢視可以一次看完整批，背景可切換方格、白底或黑底
+* 每一張都能單獨調整縮放與位移
 
 ![Eight logos of different sizes fitted into canvases of the same size](Screenshots/layout.gif)
 
@@ -71,6 +102,14 @@ Original files are never overwritten: when a name is already taken, the output i
 - Files holding several fonts (TTC, OTC) are not supported
 - Font licenses differ: check that yours allows converting the font and using it on the web
 
+* TTF、OTF、WOFF、WOFF2 批次互轉，一次可以輸出一種或多種格式
+* WOFF2 用 Google 的 Brotli 以最高壓縮率製作
+* WOFF 與 WOFF2 可以還原成能安裝的字體，照字體原本的類型輸出 TTF 或 OTF
+* 讀取 WOFF2 需要 macOS 15.8.3 以上（macOS 15）、26.7.3 以上（macOS 26）或 27.2.1 以上，更早的版本有安全漏洞（CVE-2026-111497）。製作 WOFF2 不受影響，每個版本都可以
+* 每個檔案存檔前都會讀回來，跟原檔比對
+* 不支援一個檔案包含多套字體的 TTC、OTC
+* 每套字體的授權不同，轉檔或放上網站前，請先確認授權允許
+
 ![Five fonts converted to WOFF2 and WOFF](Screenshots/fonts.gif)
 
 ## Requirements / 系統需求
@@ -78,6 +117,10 @@ Original files are never overwritten: when a name is already taken, the output i
 - macOS 14.0+
 - Universal app for Apple silicon and Intel
 - Optimized for 8 GB RAM Macs
+
+* macOS 14.0 以上
+* 通用版 app，支援 Apple 晶片與 Intel
+* 針對 8 GB 記憶體的 Mac 調校
 
 ## Download / 下載
 
@@ -111,6 +154,8 @@ open Jetiny.xcodeproj
 ```
 
 Then build and run in Xcode (⌘R).
+
+接著在 Xcode 按 ⌘R 編譯並執行。
 
 ### Release Build / 發佈編譯
 
