@@ -3,18 +3,11 @@ import UniformTypeIdentifiers
 
 /// Shared file-input plumbing: open panels and drag-and-drop decoding.
 ///
-/// Before this existed, each feature's view model had its own copy and the two had
-/// already drifted apart — one decoded dropped providers in parallel with a
-/// `TaskGroup`, the other serially in a `for` loop, and only one guarded against
-/// an empty provider list. A third module would have become a third copy.
+/// Shared so that every module decodes dropped files the same way, including the
+/// guard against an empty provider list.
 ///
 /// What deliberately stays in the modules: **de-duplication** — two lines against
-/// a module's own item type.
-///
-/// Discovery used to be on that list too, for the same reason. It should not have
-/// been: only "which files count and what an item is" was ever module-specific,
-/// and the directory walk around it had already been copied verbatim into both
-/// modules. It now lives in `FileDiscovery`.
+/// a module's own item type. Walking directories is in `FileDiscovery`.
 enum FileImporter {
 
     // MARK: - Open panels

@@ -126,7 +126,7 @@ struct BatchRunnerTests {
         }
 
         // One RAW-equivalent among otherwise cheap work: everything serialises,
-        // matching the pre-refactor rule that RAW is never processed in parallel.
+        // since RAW is never processed in parallel.
         var units = (0..<8).map { _ in probe(.light) }
         units.insert(probe(.exclusive), at: 4)
 

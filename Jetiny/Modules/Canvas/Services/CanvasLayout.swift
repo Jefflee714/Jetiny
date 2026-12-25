@@ -3,8 +3,8 @@ import CoreGraphics
 /// Works out where one image goes on a fixed-size canvas.
 ///
 /// Pure arithmetic: no file system, no Core Graphics drawing, no settings
-/// objects. That is deliberate — this is the part that decides whether a wall of
-/// thirty vendor logos looks even, and it is the only part that can be checked
+/// objects. That is deliberate — this is the part that decides whether a set
+/// of logos looks even, and it is the only part that can be checked
 /// by assertion rather than by eye.
 ///
 /// The model, in order:
@@ -25,7 +25,7 @@ enum CanvasLayout {
 
         /// Total scale applied to the content. Greater than 1 means the source
         /// is being enlarged, which is worth warning about — a raster logo blown
-        /// up much past 2× is visibly soft on a brand wall.
+        /// up much past 2× is visibly soft.
         let scale: Double
 
         /// The whitespace that ended up on each side. A readout, not an input.

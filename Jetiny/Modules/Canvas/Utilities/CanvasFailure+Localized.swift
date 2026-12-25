@@ -4,10 +4,8 @@ import Foundation
 
 /// Translation layer for `CanvasFailure`.
 ///
-/// The one place a placement failure becomes human-readable text. It arrives now
-/// rather than with the type itself because the wording had nowhere to be shown
-/// until there were views — and untranslated keys sitting in the shared catalog
-/// with no screen behind them is how an English build ends up showing Chinese.
+/// The one place a placement failure becomes human-readable text. Kept apart from
+/// the type, so that the type carries no wording.
 extension CanvasFailure {
     var userMessage: String {
         switch self {

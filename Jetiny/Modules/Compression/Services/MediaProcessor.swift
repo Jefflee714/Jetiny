@@ -11,7 +11,7 @@ protocol MediaProcessor: Sendable {
     func canHandle(_ item: MediaItem, settings: CompressionSettings) -> Bool
 
     /// Declared to the scheduler so it can pick a concurrency limit.
-    /// Be honest here — under-reporting cost is how an 8 GB machine runs out of memory.
+    /// Too low a cost lets too many run at once, and an 8 GB machine runs out of memory.
     func cost(for item: MediaItem, settings: CompressionSettings) -> ProcessingCost
 
     func process(

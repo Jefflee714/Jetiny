@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// One source image queued for placement on the canvas.
 ///
 /// Built by reading the file's *properties*, never its pixels: a folder of two
-/// hundred vendor logos gets scanned the moment it is dropped, and decoding them
+/// hundred logos gets scanned the moment it is dropped, and decoding them
 /// all just to fill in a list would stall the window for no benefit. The pixels
 /// are read once, at working resolution, when the image is previewed or rendered.
 struct CanvasItem: Identifiable, Hashable, Sendable {

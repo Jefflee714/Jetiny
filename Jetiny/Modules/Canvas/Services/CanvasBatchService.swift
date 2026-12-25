@@ -44,7 +44,7 @@ final class CanvasBatchService {
     var firstOutputURL: URL? { tasks.compactMap { $0.result?.outputURL }.first }
 
     /// Files that were enlarged far enough to look soft. A readout, not a block:
-    /// for this use some softness is acceptable, so it is reported, not prevented.
+    /// whether some softness is acceptable depends on the use.
     var heavilyUpscaledCount: Int {
         tasks.filter { $0.result?.isHeavilyUpscaled == true }.count
     }

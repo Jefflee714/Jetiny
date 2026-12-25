@@ -63,8 +63,8 @@ final class CanvasViewModel {
     /// also means changing the colour does not invalidate the rendered preview.
     var showPaddingGuide = true
 
-    /// Colour of the padding hatching. Pink by default because nothing in a
-    /// vendor logo is likely to be pink enough to hide it.
+    /// Colour of the padding hatching. Pink by default because few logos
+    /// are pink enough to hide it.
     var paddingGuideColor: Color = .pink
 
     /// Show the single large preview above the grid. Off gives the grid the

@@ -3,9 +3,8 @@ import SwiftUI
 /// What the result grid sits on.
 ///
 /// Not cosmetic. A cut-out logo on white looks perfect right up until it goes on
-/// a dark wall and the leftover white fringe on its antialiased edges shows up.
-/// Being able to flip the backdrop is how that gets caught here rather than at
-/// the printer — which is the whole reason the grid exists.
+/// something dark and the leftover white fringe on its antialiased edges shows up.
+/// Being able to flip the backdrop is how that gets seen before exporting.
 enum CanvasGridBackground: String, CaseIterable, Identifiable, Sendable {
     case checkerboard
     case white

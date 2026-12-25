@@ -3,13 +3,13 @@ import CoreGraphics
 // MARK: - Coordinate convention
 //
 // Everything in this module works in **pixels with the origin at the top-left
-// and y growing downwards** — the way the user describes the problem ("40px from
-// the top") and the way SwiftUI lays views out.
+// and y growing downwards** — the way margins are usually stated ("40px from the
+// top") and the way SwiftUI lays views out.
 //
 // Core Graphics contexts use a bottom-left origin. That conversion happens
 // exactly once, in the renderer, and nowhere else. Doing it in more than one
 // place is how images come out vertically flipped in a way nobody notices until
-// a logo with text lands upside down on a client's wall.
+// a logo with text comes out upside down.
 
 /// Padding in pixels, named by **visual** direction.
 ///

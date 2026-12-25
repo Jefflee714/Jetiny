@@ -4,12 +4,9 @@ import Foundation
 ///
 /// Structured cases rather than strings: a service that builds its own
 /// human-readable text cannot be asserted on, cannot be translated, and ends up
-/// showing one language to users of another. This app has been through that
-/// once already.
+/// showing one language to users of another.
 ///
-/// The user-facing wording is deliberately not here yet — it arrives with the
-/// views, so that untranslated keys do not sit in the shared string catalog
-/// while there is no screen to show them on.
+/// The user-facing wording lives in `CanvasFailure+Localized`.
 enum CanvasFailure: Error, Equatable {
 
     /// The file could not be decoded at all.

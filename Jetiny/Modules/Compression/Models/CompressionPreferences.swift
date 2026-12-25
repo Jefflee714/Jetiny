@@ -8,15 +8,11 @@ import Foundation
 ///
 /// 1. The struct declared `Sendable` value semantics while holding global mutable
 ///    state — any copy that mutated one of these fields changed global preferences.
-/// 2. It was the obvious place to keep adding to, and a settings struct that grows
-///    without a boundary is exactly where "change A, break B" comes from.
+/// 2. A settings struct that grows without a boundary makes unrelated settings
+///    affect each other.
 ///
-/// They then spent a while in a shared `Core/Preferences/AppPreferences` on the
-/// theory that they were cross-module. They were not: all three are compression
-/// concepts — the >30MP warning most obviously — and no other module ever read
-/// them. Core holding one module's domain state is the same coupling in a worse
-/// place, so they came back here. If a genuinely cross-module preference ever
-/// shows up, that is the moment to build a shared home for it, not before.
+/// They live in this module rather than in `Core/` because all three are
+/// compression concepts and no other module reads them.
 ///
 /// **The storage keys are API.** They shipped in 1.0.2; renaming one would
 /// silently reset an existing user's preference to the default. Do not change

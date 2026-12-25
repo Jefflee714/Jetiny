@@ -7,9 +7,8 @@ import SwiftUI
 /// operations. Adding a feature means adding a conformance and one line in the
 /// registry — no existing file needs to change.
 ///
-/// The types up there are deliberately not named here, in either code or prose:
-/// `Core/` must not depend on the assembly layer, and the guard script enforces
-/// that by grep.
+/// The types up there are deliberately not named here: `Core/` must not depend on
+/// the assembly layer.
 ///
 /// A module owns its own view model and injects it into the views it returns, so
 /// the shell never sees module-specific types.

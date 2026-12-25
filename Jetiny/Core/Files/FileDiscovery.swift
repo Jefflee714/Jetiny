@@ -2,15 +2,9 @@ import Foundation
 
 /// Walks files and directories, turning what it finds into a module's own item type.
 ///
-/// `FileImporter` used to document discovery as something that deliberately stayed
-/// in the modules: which files are accepted and how an item is built is
-/// module-specific, and unifying it "would need a generic protocol for no real
-/// gain". The first half is still true — that part is the `make` closure. The
-/// second half was wrong twice over: no protocol is needed, and with only two
-/// modules the two copies of the *walk* were already identical line for line,
-/// down to the 5000 limit, the `.DS_Store` check and the symlink guard. A third
-/// module would have been a third copy of a scan that touches every file in the
-/// user's directory tree.
+/// Which files are accepted and how an item is built is module-specific; that part
+/// is the `make` closure. The walk itself — the 5000 limit, the `.DS_Store` check,
+/// the symlink guard — is the same for every module, so it lives here once.
 enum FileDiscovery {
 
     /// Upper bound on one scan, so that dropping a home directory on the app does

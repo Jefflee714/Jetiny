@@ -2,8 +2,7 @@ import SwiftUI
 
 /// Unified layout: a fixed canvas, and every image placed on it by the same rules.
 ///
-/// The workflow it replaces is opening a photo editor, building a 500×500
-/// document, and dragging each vendor logo in by hand.
+/// Takes the place of positioning each image by hand in a photo editor.
 ///
 /// Owns its `CanvasViewModel` and injects it into every view it hands back, so the
 /// shell never references a type from this module.

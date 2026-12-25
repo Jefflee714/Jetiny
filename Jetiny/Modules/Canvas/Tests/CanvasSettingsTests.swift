@@ -218,7 +218,7 @@ struct CanvasSettingsTests {
         #expect(settings.outputOverride(ItemOverride(offsetX: 25)).offsetX == 25)
     }
 
-    /// The property the whole fix exists for: the same nudge has to land in the
+    /// The same nudge has to land in the
     /// same *relative* spot whether it is being written to a file at 1×, written
     /// at 2×, or drawn into a grid tile. This is what the grid promises.
     @Test func nudgedArtworkLandsAtTheSameRelativeSpotAtEverySize() {

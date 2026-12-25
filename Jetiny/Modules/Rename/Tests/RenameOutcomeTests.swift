@@ -4,11 +4,8 @@ import Foundation
 
 /// Tests for this module's structured skip and failure types.
 ///
-/// Same point as the other module's failure tests: services carry no
-/// human-readable text, so what there is to assert on is cases rather than a
-/// hardcoded string. This lived in that other module's test file until tests
-/// moved next to the code they cover — the architecture guard caught it, which
-/// is a fair summary of why the tests moved at all.
+/// Services carry no human-readable text, so what there is to assert on is cases
+/// rather than a hardcoded string.
 struct RenameOutcomeTests {
 
     @Test("Every skip reason produces a non-empty message")

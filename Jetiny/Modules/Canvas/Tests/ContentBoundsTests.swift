@@ -7,8 +7,8 @@ import CoreGraphics
 /// Built on synthetic images so the expected answer is known exactly. The
 /// vertical-orientation test earns its place: Core Graphics contexts use a
 /// bottom-left origin while this module works top-left, and a flip there would
-/// place every logo's padding on the wrong side — visible only once a client's
-/// wall is already built.
+/// place every logo's padding on the wrong side, which is easy to miss
+/// by eye.
 struct ContentBoundsTests {
 
     /// Build an image pixel by pixel. `alpha: false` produces a file with no

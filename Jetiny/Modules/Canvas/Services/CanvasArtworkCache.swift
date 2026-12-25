@@ -64,8 +64,8 @@ actor CanvasArtworkCache {
             // `FileManager`, not `URL.resourceValues`: `URL` caches resource
             // values on the instance, so a file replaced on disk kept reporting
             // its old size and date — the key would not change and the grid would
-            // go on showing artwork that no longer exists. Caught by
-            // `rewritingTheFileChangesTheKey`, not by review.
+            // go on showing artwork that no longer exists. Covered by
+            // `rewritingTheFileChangesTheKey`.
             let attributes = try? FileManager.default.attributesOfItem(atPath: source.path)
             self.path = source.path
             self.modified = attributes?[.modificationDate] as? Date

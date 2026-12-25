@@ -69,9 +69,8 @@ struct CanvasDetailView: View {
     private static let minPreviewHeight: CGFloat = 160
     private static let minGridHeight: CGFloat = 150
 
-    /// Reserved for the divider. Generous on purpose — the whole complaint was
-    /// that everything felt cramped, and a splitter needs air around it to read
-    /// as a thing you can grab.
+    /// Reserved for the divider. Generous on purpose: a splitter needs air
+    /// around it to read as a thing you can grab.
     private static let handleHeight: CGFloat = 34
 
     /// Below this the two columns would squeeze each other and the rules would

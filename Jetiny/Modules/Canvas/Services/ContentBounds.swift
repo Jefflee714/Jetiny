@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// Finds where the actual artwork is inside an image file.
 ///
-/// This is the difference between a brand wall that looks even and one that does
-/// not. Vendor logo files are wildly inconsistent about their own margins: one
+/// This is the difference between a set of logos that looks even and one that does
+/// not. Logo files are wildly inconsistent about their own margins: one
 /// arrives cropped tight to the mark, the next has 15% transparent padding baked
 /// in, a third is a JPEG on white. Scaling the *files* to a uniform size makes
 /// the padded ones look smaller than everything else — which is the exact

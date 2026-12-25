@@ -3,9 +3,8 @@ import CoreGraphics
 
 /// What sits behind the artwork.
 ///
-/// Transparent is the point of the exercise — a logo that can go on any
-/// background — but a brand wall sometimes wants the flattened version too, and
-/// it costs one fill to offer.
+/// Transparent is the usual choice, since the result can go on any background. A
+/// flattened version is sometimes wanted too, and it costs one fill to offer.
 enum CanvasBackground: Sendable, Equatable {
     case transparent
     case solid(red: Double, green: Double, blue: Double)
@@ -70,8 +69,8 @@ struct CanvasSettings: Sendable, Equatable {
     var padding = EdgeInsetsPx(uniform: 40)
     var alignment: CanvasAlignment = .center
 
-    /// Enlarge artwork that is smaller than the safe box. On for this workflow:
-    /// a logo supplied at 80px still has to fill its tile on the wall.
+    /// Enlarge artwork that is smaller than the safe box. On by default, so
+    /// that a logo supplied at 80px fills its tile like the others.
     var allowUpscale = true
 
     // MARK: Source handling

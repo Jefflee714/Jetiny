@@ -8,9 +8,8 @@ import UniformTypeIdentifiers
 
 /// End-to-end checks for the animation outputs and the new still formats.
 ///
-/// These encode real files and decode them again with ImageIO. Until now this
-/// module's encoding pipeline had no tests at all — the only ones covered error
-/// messages — so "it builds" was the strongest claim anyone could make about it.
+/// These encode real files and decode them again with ImageIO, so what is checked
+/// is the output itself and not only that encoding reported success.
 struct AnimationOutputTests {
 
     // MARK: - Fixtures

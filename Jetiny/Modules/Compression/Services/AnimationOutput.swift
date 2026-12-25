@@ -22,9 +22,8 @@ protocol AnimationSink: AnyObject {
 }
 
 enum AnimationOutput {
-    /// Frame ceiling for any animation. A memory guard, not a quality setting, so
-    /// the number itself is not to be tuned; reaching it is reported to the user
-    /// as an incomplete conversion.
+    /// Frame ceiling for any animation. It protects memory and has nothing to do
+    /// with quality; reaching it is reported to the user as an incomplete conversion.
     static let maxFrames = 1000
 
     /// Process memory above which a buffering sink stops taking frames (1.5 GB).

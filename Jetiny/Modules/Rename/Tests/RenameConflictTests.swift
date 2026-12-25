@@ -87,20 +87,19 @@ struct RenameConflictTests {
 
     @Test("Two files reduced to the same name are flagged as conflicting")
     func sameTargetNameConflicts() {
-        // "one.jpg" and "two.jpg" both become "x.jpg"
+        // Only "one.jpg" contains the text, so nothing collides here.
         let previews = RenameService.generatePreviews(
             items: items("one.jpg", "two.jpg"),
             settings: replaceSettings(find: "one", with: "x")
         )
-        // Only the first actually changes; the second is unchanged, so no conflict.
-        // Force a real collision instead: both files named to the same thing.
+        // Removing every "a" leaves the first file without a name.
         let collided = RenameService.generatePreviews(
             items: items("aa.jpg", "ab.jpg"),
             settings: replaceSettings(find: "a", with: "")
         )
 
         #expect(previews.count == 2)
-        // "aa.jpg" -> ".jpg" and "ab.jpg" -> "b.jpg" — verify the empty-stem case is caught
+        // "aa.jpg" -> ".jpg" and "ab.jpg" -> "b.jpg"
         #expect(collided.contains { $0.isEmpty || $0.hasConflict })
     }
 

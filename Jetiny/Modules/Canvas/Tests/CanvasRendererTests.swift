@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// bottom-left origin, this module works top-left, and `CGImage.cropping(to:)`
 /// uses a third convention of its own. A mistake in any of them produces a file
 /// that opens fine, looks like a logo, and has its padding on the wrong side —
-/// the sort of thing nobody catches until thirty of them are on a wall.
+/// the sort of thing that only shows once many of them are side by side.
 struct CanvasRendererTests {
 
     private func settings(
@@ -216,7 +216,7 @@ struct CanvasRendererTests {
     }
 
     /// Write a logo-shaped PNG: an opaque block surrounded by transparent padding,
-    /// the way a vendor's file usually arrives.
+    /// the way logo files usually come.
     private func writeLogo(to url: URL, size: Int = 200, block: ClosedRange<Int> = 60...139) throws {
         let image = try #require(TestImages.make(width: size, height: size) { x, y in
             block.contains(x) && block.contains(y) ? TestImages.red : TestImages.clear
