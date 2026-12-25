@@ -36,9 +36,38 @@ struct CanvasRenderer {
     /// of this dimension squared — 4096 is 64 MB, and the target machine has 8 GB.
     private static let maxWorkingDimension = 4096
 
+    /// The same for the grid, which decodes several at a time while the user is looking.
+    /// Plenty for a tile of 200 pixels; at 4096 thirty small logos in large pictures
+    /// took 1.5 GB instead of 150 MB.
+    private static let maxThumbnailDimension = 2400
+
     static func workingPixelSize(for settings: CanvasSettings) -> Int {
         let longest = Int(max(settings.outputSize.width, settings.outputSize.height))
         return min(longest * resolutionHeadroom, maxWorkingDimension)
+    }
+
+    /// The size to decode the source to instead, when the layout shows `artwork` larger
+    /// than it was decoded; `nil` when there are pixels enough.
+    ///
+    /// The headroom above is not enough for a source that is mostly margin: a 300 px logo
+    /// in a 3000 px picture is left with 150, and comes out soft when it is shown at its
+    /// own size or enlarged from there.
+    ///
+    /// Doubled rather than exact, so that dragging the padding mostly asks for the same
+    /// size again, which the cache then has.
+    static func largerSide(
+        for artwork: CanvasArtwork,
+        settings: CanvasSettings,
+        override: ItemOverride = .none
+    ) -> Int? {
+        let most = min(artwork.sourceSide, settings.isThumbnail ? maxThumbnailDimension : maxWorkingDimension)
+        guard artwork.decodedSide < most else { return nil }
+
+        let shown = placement(of: artwork, settings: settings, override: override).scale
+        let wanted = Double(artwork.decodedSide) * shown
+        var side = artwork.decodedSide
+        while Double(side) < wanted, side < most { side *= 2 }
+        return side > artwork.decodedSide ? min(side, most) : nil
     }
 
     // MARK: - Render
@@ -53,7 +82,10 @@ struct CanvasRenderer {
         settings: CanvasSettings,
         override: ItemOverride = .none
     ) throws -> (image: CGImage, placement: CanvasLayout.Placement) {
-        let artwork = try artwork(source: source, settings: settings, override: override)
+        var artwork = try artwork(source: source, settings: settings, override: override)
+        if let side = largerSide(for: artwork, settings: settings, override: override) {
+            artwork = try Self.artwork(source: source, settings: settings, override: override, side: side)
+        }
         return try place(artwork: artwork, settings: settings, override: override)
     }
 
@@ -64,43 +96,65 @@ struct CanvasRenderer {
     /// padding, alignment, background or the per-image nudges — which is exactly
     /// why caching it makes dragging those controls cheap. See
     /// `CanvasArtworkCache`.
+    ///
+    /// - Parameter side: the size to decode to instead of the working resolution, as
+    ///   given by `largerSide`.
     static func artwork(
         source: URL,
         settings: CanvasSettings,
-        override: ItemOverride = .none
-    ) throws -> CGImage {
+        override: ItemOverride = .none,
+        side: Int? = nil
+    ) throws -> CanvasArtwork {
         guard let working = CGImage.thumbnail(
             from: source,
-            maxPixelSize: workingPixelSize(for: settings)
+            maxPixelSize: side ?? workingPixelSize(for: settings)
         ) else {
             throw CanvasFailure.cannotReadImage
         }
-        return try crop(working, settings: settings, override: override)
+        let decodedSide = max(working.width, working.height)
+        var image = try crop(working, settings: settings, override: override)
+        // A crop keeps everything it was cut from in memory: up to 64 MB here, for a
+        // logo of a few hundred pixels that the cache may hold on to.
+        if side != nil { image = copy(of: image) ?? image }
+        return CanvasArtwork(
+            image: image,
+            sourceSide: longestSide(of: source) ?? decodedSide,
+            decodedSide: decodedSide
+        )
+    }
+
+    private static func copy(of image: CGImage) -> CGImage? {
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let context = CGContext(
+            data: nil, width: image.width, height: image.height,
+            bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context?.makeImage()
+    }
+
+    private static func longestSide(of url: URL) -> Int? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        return max(width, height)
     }
 
     /// The cheap half: work out where the artwork goes and draw it.
     static func place(
-        artwork: CGImage,
+        artwork: CanvasArtwork,
         settings: CanvasSettings,
         override: ItemOverride = .none
     ) throws -> (image: CGImage, placement: CanvasLayout.Placement) {
         let canvas = settings.outputSize
-
-        let placement = CanvasLayout.place(
-            content: CGSize(width: artwork.width, height: artwork.height),
-            in: canvas,
-            padding: settings.outputPadding,
-            alignment: settings.alignment,
-            allowUpscale: settings.allowUpscale,
-            // Converted, not raw: the nudges are in canvas pixels and the canvas
-            // here may be a 2× export or a grid thumbnail. See `outputOverride`.
-            override: settings.outputOverride(override)
-        )
+        let placement = placement(of: artwork, settings: settings, override: override)
 
         guard !placement.isDegenerate else { throw CanvasFailure.noArtworkFound }
 
         guard let composed = compose(
-            artwork: artwork,
+            artwork: artwork.image,
             placement: placement,
             canvas: canvas,
             background: settings.background
@@ -109,6 +163,26 @@ struct CanvasRenderer {
         }
 
         return (composed, placement)
+    }
+
+    private static func placement(
+        of artwork: CanvasArtwork,
+        settings: CanvasSettings,
+        override: ItemOverride = .none
+    ) -> CanvasLayout.Placement {
+        CanvasLayout.place(
+            content: CGSize(width: artwork.image.width, height: artwork.image.height),
+            in: settings.outputSize,
+            padding: settings.outputPadding,
+            alignment: settings.alignment,
+            allowUpscale: settings.allowUpscale,
+            ownSizeScale: settings.ownSizeScale(
+                sourceSide: artwork.sourceSide, decodedSide: artwork.decodedSide
+            ),
+            // Converted, not raw: the nudges are in canvas pixels and the canvas
+            // here may be a 2× export or a grid thumbnail. See `outputOverride`.
+            override: settings.outputOverride(override)
+        )
     }
 
     /// `makeImage`, but reusing previously decoded artwork when the file and the
@@ -124,15 +198,25 @@ struct CanvasRenderer {
         settings: CanvasSettings,
         override: ItemOverride = .none
     ) async throws -> (image: CGImage, placement: CanvasLayout.Placement) {
-        let key = CanvasArtworkCache.Key(source: source, settings: settings, override: override)
-
-        if let hit = await CanvasArtworkCache.shared.cached(key) {
-            return try place(artwork: hit.image, settings: settings, override: override)
+        var artwork = try await cachedArtwork(source: source, settings: settings, override: override)
+        if let side = largerSide(for: artwork, settings: settings, override: override) {
+            artwork = try await cachedArtwork(source: source, settings: settings, override: override, side: side)
         }
+        return try place(artwork: artwork, settings: settings, override: override)
+    }
 
-        let decoded = try artwork(source: source, settings: settings, override: override)
-        await CanvasArtworkCache.shared.store(CanvasArtwork(image: decoded), for: key)
-        return try place(artwork: decoded, settings: settings, override: override)
+    private static func cachedArtwork(
+        source: URL,
+        settings: CanvasSettings,
+        override: ItemOverride,
+        side: Int? = nil
+    ) async throws -> CanvasArtwork {
+        let key = CanvasArtworkCache.Key(source: source, settings: settings, override: override)
+        if let hit = await CanvasArtworkCache.shared.cached(key, side: side) { return hit }
+
+        let decoded = try artwork(source: source, settings: settings, override: override, side: side)
+        await CanvasArtworkCache.shared.store(decoded, for: key, side: side)
+        return decoded
     }
 
     func render(
@@ -145,11 +229,13 @@ struct CanvasRenderer {
             source: source, settings: settings, override: override
         )
 
-        let destination = OutputPath.forSource(
-            source,
+        let reservation = try OutputPath.reserve(
+            for: source,
             format: "png",
             outputDirectory: settings.outputDirectoryURL
         )
+        defer { reservation.release() }
+        let destination = reservation.url
         try Self.write(composed, to: destination)
 
         let size = (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
@@ -254,18 +340,7 @@ struct CanvasRenderer {
     /// cleanup can delete these files.
     static func write(_ image: CGImage, to destination: URL) throws {
         let scratch = tempDirectory.appendingPathComponent(UUID().uuidString + ".png")
-
-        guard let sink = CGImageDestinationCreateWithURL(
-            scratch as CFURL, UTType.png.identifier as CFString, 1, nil
-        ) else {
-            throw CanvasFailure.cannotEncodeImage
-        }
-
-        CGImageDestinationAddImage(sink, image, nil)
-        guard CGImageDestinationFinalize(sink) else {
-            try? FileManager.default.removeItem(at: scratch)
-            throw CanvasFailure.cannotEncodeImage
-        }
+        try encode(image, to: scratch)
 
         do {
             try FileManager.default.moveItem(at: scratch, to: destination)
@@ -273,6 +348,33 @@ struct CanvasRenderer {
             try? FileManager.default.removeItem(at: scratch)
             throw CanvasFailure.wrapping(error)
         }
+    }
+
+    /// Leaves either a complete PNG or nothing.
+    ///
+    /// When only the last few kilobytes do not fit on the disk, the system reports
+    /// success all the same. What gives it away is that the end of the file is missing.
+    static func encode(_ image: CGImage, to url: URL) throws {
+        guard let sink = CGImageDestinationCreateWithURL(
+            url as CFURL, UTType.png.identifier as CFString, 1, nil
+        ) else {
+            throw CanvasFailure.cannotEncodeImage
+        }
+
+        CGImageDestinationAddImage(sink, image, nil)
+        guard CGImageDestinationFinalize(sink), isWhole(url) else {
+            try? FileManager.default.removeItem(at: url)
+            throw CanvasFailure.cannotEncodeImage
+        }
+    }
+
+    /// Every PNG ends with the same eight bytes.
+    private static func isWhole(_ png: URL) -> Bool {
+        guard let file = try? FileHandle(forReadingFrom: png) else { return false }
+        defer { try? file.close() }
+        guard let length = try? file.seekToEnd(), length > 8,
+              (try? file.seek(toOffset: length - 8)) != nil else { return false }
+        return (try? file.readToEnd()) == Data("IEND".utf8) + [0xAE, 0x42, 0x60, 0x82]
     }
 
     // MARK: - Scratch space

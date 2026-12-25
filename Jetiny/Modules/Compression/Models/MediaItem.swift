@@ -14,6 +14,8 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     /// Frames in the file: more than 1 for animations, 1 for stills, 0 for video
     /// (whose frame count depends on the chosen frame rate).
     let frameCount: Int
+    /// Has no size in pixels; `pixelWidth` and `pixelHeight` are 0.
+    let isSVG: Bool
 
     var megapixels: Double {
         Double(pixelWidth * pixelHeight) / 1_000_000.0
@@ -35,6 +37,7 @@ struct MediaItem: Identifiable, Hashable, Sendable {
         self.id = UUID()
         self.url = url
         self.fileName = url.lastPathComponent
+        self.isSVG = url.isSVG
 
         let resourceValues = try? url.resourceValues(forKeys: [.fileSizeKey])
         self.fileSize = Int64(resourceValues?.fileSize ?? 0)

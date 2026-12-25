@@ -75,6 +75,8 @@ private struct RenameSettingsPanel: View {
                     ReplaceTextSettingsSection()
                 case .addText:
                     AddTextSettingsSection()
+                case .position:
+                    RenamePositionSection()
                 }
             }
             .padding(8)
@@ -168,6 +170,16 @@ private struct RenameSettingsPanel: View {
                     }
                     .font(.caption)
                 }
+
+                if renameVM.startsWithDotCount > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                        Text("\(renameVM.startsWithDotCount) 個檔名會以「.」開頭，在 Finder 會看不到，無法開始")
+                            .foregroundStyle(.red)
+                    }
+                    .font(.caption)
+                }
             }
             .padding(8)
         }
@@ -190,25 +202,41 @@ private struct FormatSettingsSection: View {
                 .textFieldStyle(.roundedBorder)
         }
 
+        SequenceNumberFields(
+            separator: $vm.settings.formatSettings.separator,
+            startNumber: $vm.settings.formatSettings.startNumber,
+            digitCount: $vm.settings.formatSettings.digitCount
+        )
+    }
+}
+
+// MARK: - Sequential Number (shared by the modes that number files)
+
+struct SequenceNumberFields: View {
+    @Binding var separator: String
+    @Binding var startNumber: Int
+    @Binding var digitCount: Int
+
+    var body: some View {
         // Separator
         HStack {
             Text("分隔符")
                 .frame(width: 80, alignment: .leading)
-            Picker("", selection: $vm.settings.formatSettings.separator) {
+            Picker("", selection: $separator) {
                 Text("底線 _").tag("_")
                 Text("連字號 -").tag("-")
                 Text("空格").tag(" ")
                 Text("無").tag("")
             }
             .labelsHidden()
-            .frame(width: 150)
+            .frame(width: 150, alignment: .leading)
         }
 
         // Start number
         HStack {
             Text("起始數字")
                 .frame(width: 80, alignment: .leading)
-            TextField("", value: $vm.settings.formatSettings.startNumber, format: .number)
+            TextField("", value: $startNumber, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 80)
         }
@@ -217,14 +245,14 @@ private struct FormatSettingsSection: View {
         HStack {
             Text("位數")
                 .frame(width: 80, alignment: .leading)
-            Picker("", selection: $vm.settings.formatSettings.digitCount) {
+            Picker("", selection: $digitCount) {
                 Text("1 (1, 2, 3)").tag(1)
                 Text("2 (01, 02)").tag(2)
                 Text("3 (001, 002)").tag(3)
                 Text("4 (0001, 0002)").tag(4)
             }
             .labelsHidden()
-            .frame(width: 200)
+            .frame(width: 200, alignment: .leading)
         }
     }
 }
@@ -356,12 +384,33 @@ private struct RenamePreviewTable: View {
 // MARK: - Preview Row
 
 private struct RenamePreviewRow: View {
+    @Environment(RenameViewModel.self) private var renameVM
     let preview: RenamePreview
+
+    /// The name with removed text struck out and inserted text coloured; the plain
+    /// name when there are no pieces to tell apart.
+    private func marking(_ parts: [RenameNamePart], else name: String) -> AttributedString {
+        guard !parts.isEmpty else { return AttributedString(name) }
+        return parts.reduce(into: AttributedString()) { result, part in
+            var piece = AttributedString(part.text)
+            switch part.kind {
+            case .kept:
+                break
+            case .removed:
+                piece.strikethroughStyle = .single
+                piece.foregroundColor = .red
+            case .inserted:
+                piece.foregroundColor = .accentColor
+                piece.inlinePresentationIntent = .stronglyEmphasized
+            }
+            result += piece
+        }
+    }
 
     var body: some View {
         HStack {
             // Original name
-            Text(preview.item.fileName)
+            Text(marking(preview.isUnchanged ? [] : preview.originalParts, else: preview.item.fileName))
                 .font(.caption)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -376,13 +425,16 @@ private struct RenamePreviewRow: View {
 
             // New name
             HStack(spacing: 4) {
-                if preview.isSkipped {
+                if preview.skipReason == .nameTooShort {
+                    Text("（跳過：不到 \(renameVM.settings.positionSettings.position) 位）")
+                        .foregroundStyle(.secondary)
+                } else if preview.isSkipped {
                     Text("（跳過）")
                         .foregroundStyle(.secondary)
                 } else if preview.isEmpty {
                     Text("（名稱為空）")
                         .foregroundStyle(.red)
-                } else if preview.hasIllegalChars {
+                } else if preview.hasIllegalChars || preview.startsWithDot {
                     Text(preview.newName)
                         .foregroundStyle(.red)
                 } else if preview.isTooLong {
@@ -394,9 +446,11 @@ private struct RenamePreviewRow: View {
                 } else if preview.existsOnDisk {
                     Text(preview.newName)
                         .foregroundStyle(.red)
-                } else {
+                } else if preview.hasConflict {
                     Text(preview.newName)
-                        .foregroundStyle(preview.hasConflict ? .orange : .primary)
+                        .foregroundStyle(.orange)
+                } else {
+                    Text(marking(preview.newParts, else: preview.newName))
                 }
 
                 if preview.hasConflict {
@@ -416,6 +470,12 @@ private struct RenamePreviewRow: View {
                         .foregroundStyle(.red)
                         .help("檔名含有非法字元（/ 或 :）")
                 }
+                if preview.startsWithDot {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                        .help("檔名以「.」開頭，在 Finder 會看不到")
+                }
                 if preview.isTooLong {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption2)
@@ -431,7 +491,7 @@ private struct RenamePreviewRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background {
-            if preview.hasIllegalChars || preview.existsOnDisk {
+            if preview.hasIllegalChars || preview.existsOnDisk || preview.startsWithDot {
                 Color.red.opacity(0.05)
             } else if preview.hasConflict || preview.isTooLong {
                 Color.orange.opacity(0.05)

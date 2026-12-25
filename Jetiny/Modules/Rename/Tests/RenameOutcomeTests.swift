@@ -14,7 +14,7 @@ struct RenameOutcomeTests {
     @Test("Every skip reason produces a non-empty message")
     func skipReasonMessages() {
         let skips: [RenameSkipReason] = [
-            .searchTextNotFound, .emptyName, .nameConflictInBatch, .nameUnchanged
+            .searchTextNotFound, .nameTooShort, .emptyName, .nameConflictInBatch, .nameUnchanged
         ]
 
         for skip in skips {
@@ -26,7 +26,8 @@ struct RenameOutcomeTests {
     func failureMessages() {
         let failures: [RenameFailure] = [
             .targetExistsOnDisk, .targetFileExists, .illegalCharacters,
-            .nameTooLong, .underlying("EPERM")
+            .nameTooLong, .startsWithDot, .tradeFailed, .leftUnderTemporaryName("a_jetiny-1"),
+            .underlying("EPERM")
         ]
 
         for failure in failures {

@@ -26,20 +26,21 @@ struct RenameSidebarView: View {
                     renameVM.renameItems.isEmpty
                     || renameVM.validCount == 0
                     || renameVM.hasConflicts
-                    || renameVM.isProcessing
+                    || renameVM.isBusy
                     || renameVM.illegalCharsCount > 0
                     || renameVM.tooLongCount > 0
+                    || renameVM.startsWithDotCount > 0
                     || renameVM.existsOnDiskCount > 0
                 )
                 .buttonStyle(.borderedProminent)
 
-                if renameVM.canUndo {
+                if renameVM.undoRecord != nil {
                     Button {
                         Task { await renameVM.undoLastRename() }
                     } label: {
                         Label("復原", systemImage: "arrow.uturn.backward")
                     }
-                    .disabled(renameVM.isUndoing)
+                    .disabled(!renameVM.canUndo)
                 }
 
                 Spacer()
@@ -49,7 +50,7 @@ struct RenameSidebarView: View {
                 } label: {
                     Label("清除", systemImage: "trash")
                 }
-                .disabled(renameVM.renameItems.isEmpty)
+                .disabled(renameVM.renameItems.isEmpty || renameVM.isBusy)
             }
             .padding(10)
         }

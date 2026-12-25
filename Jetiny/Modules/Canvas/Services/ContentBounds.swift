@@ -23,7 +23,7 @@ enum ContentBounds {
         case alpha
         /// Near-white edges are background. For logos supplied as JPEG.
         case nearWhite
-        /// Use `alpha` when the file has an alpha channel, `nearWhite` otherwise.
+        /// Use `alpha` when something in the image is transparent, `nearWhite` otherwise.
         case auto
     }
 
@@ -44,8 +44,8 @@ enum ContentBounds {
 
         guard let pixels = rgbaPixels(of: image) else { return nil }
 
-        let effectiveMode = resolve(mode, for: image)
         let cutoff = UInt8(clamping: Int((max(0, min(1, tolerance)) * 255).rounded()))
+        let effectiveMode = resolve(mode, pixels: pixels, cutoff: cutoff)
 
         var minX = width, minY = height, maxX = -1, maxY = -1
 
@@ -81,17 +81,13 @@ enum ContentBounds {
         )
     }
 
-    /// Whether the file carries an alpha channel at all.
-    static func hasAlphaChannel(_ image: CGImage) -> Bool {
-        switch image.alphaInfo {
-        case .none, .noneSkipFirst, .noneSkipLast: false
-        default: true
-        }
-    }
-
-    private static func resolve(_ mode: TrimMode, for image: CGImage) -> TrimMode {
+    /// Goes by the pixels, not by whether the image has an alpha channel: the system
+    /// gives every HEIC and AVIF one, and many a white-background PNG has one with
+    /// nothing transparent in it. Looking for transparent edges finds none there.
+    private static func resolve(_ mode: TrimMode, pixels: [UInt8], cutoff: UInt8) -> TrimMode {
         guard mode == .auto else { return mode }
-        return hasAlphaChannel(image) ? .alpha : .nearWhite
+        let hasTransparency = stride(from: 3, to: pixels.count, by: 4).contains { pixels[$0] <= cutoff }
+        return hasTransparency ? .alpha : .nearWhite
     }
 
     /// Redraw into a known layout so the scan does not have to cope with every

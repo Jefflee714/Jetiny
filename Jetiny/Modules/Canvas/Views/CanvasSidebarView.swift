@@ -84,6 +84,13 @@ struct CanvasSidebarView: View {
                 }
             }
         }
+        // Here and not in the detail view, which is rebuilt when the first image
+        // arrives: that is just when this may have to appear.
+        .alert("有些檔案沒有加入", isPresented: $vm.showSVGNotice) {
+            Button("知道了") { }
+        } message: {
+            Text("\(appVM.rejectedSVGCount) 個 SVG 檔沒有加入：統一版面不支援 SVG。請先在「圖片壓縮」轉成 PNG，再加進來。")
+        }
     }
 }
 

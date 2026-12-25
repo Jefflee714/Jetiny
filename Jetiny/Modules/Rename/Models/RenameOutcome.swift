@@ -5,6 +5,8 @@ import Foundation
 /// A skip is not an error — the file is intact and the user simply gets no change.
 enum RenameSkipReason: Equatable, Sendable {
     case searchTextNotFound
+    /// The name has fewer characters than the position being counted to.
+    case nameTooShort
     case emptyName
     case nameConflictInBatch
     case nameUnchanged
@@ -21,6 +23,15 @@ enum RenameFailure: Equatable, Sendable {
     case targetFileExists
     case illegalCharacters
     case nameTooLong
+    /// Finder hides files whose name starts with a dot, so to the user the file
+    /// would be gone.
+    case startsWithDot
+    /// It was to trade names with another file, which could not be renamed. All
+    /// files in the trade kept their names.
+    case tradeFailed
+    /// It stepped aside for a trade that failed and could not be put back either.
+    /// The payload is the file's current name.
+    case leftUnderTemporaryName(String)
 
     /// An error from the file system that we cannot restructure.
     /// The payload is already localized by Foundation.

@@ -29,6 +29,7 @@ final class CompressionPreferences {
         static let autoRemoveCompleted = "autoRemoveCompleted"
         static let keepFailedItems = "keepFailedItems"
         static let disableLargeImageWarning = "disableLargeImageWarning"
+        static let omitOutputSuffix = "omitOutputSuffix"
     }
 
     /// Remove finished items from the list once a batch is dismissed. Default off.
@@ -49,6 +50,11 @@ final class CompressionPreferences {
         }
     }
 
+    /// Name results after the source alone, without `_jetiny`. Default off.
+    var omitOutputSuffix: Bool {
+        didSet { UserDefaults.standard.set(omitOutputSuffix, forKey: Key.omitOutputSuffix) }
+    }
+
     private init() {
         let defaults = UserDefaults.standard
         autoRemoveCompleted = defaults.bool(forKey: Key.autoRemoveCompleted)
@@ -58,5 +64,6 @@ final class CompressionPreferences {
             ? defaults.bool(forKey: Key.keepFailedItems)
             : true
         disableLargeImageWarning = defaults.bool(forKey: Key.disableLargeImageWarning)
+        omitOutputSuffix = defaults.bool(forKey: Key.omitOutputSuffix)
     }
 }

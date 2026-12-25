@@ -20,15 +20,13 @@ class RenameViewModel {
     var isUndoing = false
 
     private var previewTask: Task<Void, Never>?
-    private var renameTask: Task<[RenameResult], Never>?
-    private var undoTask: Task<(reverted: Int, failed: Int), Never>?
 
     // MARK: - Computed Properties
 
     var validCount: Int {
         previews.filter {
             !$0.isSkipped && !$0.isEmpty && !$0.hasConflict && !$0.existsOnDisk
-            && !$0.isUnchanged && !$0.hasIllegalChars && !$0.isTooLong
+            && !$0.isUnchanged && !$0.hasIllegalChars && !$0.isTooLong && !$0.startsWithDot
         }.count
     }
 
@@ -64,8 +62,19 @@ class RenameViewModel {
         previews.filter { $0.isTooLong }.count
     }
 
+    var startsWithDotCount: Int {
+        previews.filter { $0.startsWithDot }.count
+    }
+
+    /// Files are being moved right now. Renaming, undoing and clearing each wait for
+    /// this to be over: a second one would work from names that are about to change,
+    /// and the record needed to undo the first would be lost.
+    var isBusy: Bool {
+        isProcessing || isUndoing
+    }
+
     var canUndo: Bool {
-        undoRecord != nil && !isUndoing
+        undoRecord != nil && !isBusy
     }
 
     var successCount: Int {
@@ -124,15 +133,11 @@ class RenameViewModel {
     // MARK: - Item Management
 
     func clearAll() {
-        // Cancel any in-flight operations
+        guard !isBusy else { return }
         previewTask?.cancel()
-        renameTask?.cancel()
-        undoTask?.cancel()
         renameItems.removeAll()
         selectedItemIDs.removeAll()
         previews.removeAll()
-        isProcessing = false
-        isUndoing = false
     }
 
     func removeSelected() {
@@ -170,25 +175,22 @@ class RenameViewModel {
     }
 
     func startRenaming() async {
-        guard validCount > 0, !hasConflicts, existsOnDiskCount == 0 else { return }
+        guard !isBusy, validCount > 0, !hasConflicts, existsOnDiskCount == 0 else { return }
         isProcessing = true
 
         let currentPreviews = previews
-        let task = Task.detached(priority: .userInitiated) {
+        let renameResults = await Task.detached(priority: .userInitiated) {
             RenameService.executeRenames(previews: currentPreviews)
-        }
-        renameTask = task
-        let renameResults = await task.value
-        renameTask = nil
+        }.value
 
         results = renameResults
         isProcessing = false
         showResults = true
 
-        // Build undo record from successful renames
+        // Every file that is no longer under its original name can be undone. That
+        // includes one left under a temporary name, which is not a success.
         let undoEntries: [(newURL: URL, originalURL: URL)] = renameResults.compactMap { result in
-            guard case .success = result.status, let newURL = result.newURL else { return nil }
-            return (newURL: newURL, originalURL: result.originalURL)
+            result.newURL.map { (newURL: $0, originalURL: result.originalURL) }
         }
         if !undoEntries.isEmpty {
             undoRecord = RenameUndoRecord(entries: undoEntries, timestamp: Date())
@@ -197,7 +199,7 @@ class RenameViewModel {
         // Update items to reflect new URLs
         var updatedItems: [RenameItem] = []
         for result in renameResults {
-            if case .success = result.status, let newURL = result.newURL {
+            if let newURL = result.newURL {
                 updatedItems.append(RenameItem(url: newURL))
             } else {
                 // Keep original item for failed/skipped items
@@ -219,39 +221,28 @@ class RenameViewModel {
     // MARK: - Undo
 
     func undoLastRename() async {
-        guard let record = undoRecord else { return }
+        guard !isBusy, let record = undoRecord else { return }
         isUndoing = true
 
-        let task = Task.detached(priority: .userInitiated) {
+        let result = await Task.detached(priority: .userInitiated) {
             RenameService.undoRenames(record: record)
-        }
-        undoTask = task
-        let result = await task.value
-        undoTask = nil
+        }.value
 
         isUndoing = false
         undoRecord = nil
 
-        // Reload items from original URLs
-        var restoredItems: [RenameItem] = []
-        for entry in record.entries {
-            // If revert succeeded, use original URL; otherwise keep new URL
-            let url = FileManager.default.fileExists(atPath: entry.originalURL.path)
-                ? entry.originalURL
-                : entry.newURL
-            restoredItems.append(RenameItem(url: url))
+        // Show each file under the name it has now, where it was in the list: the
+        // order decides the numbering. The disk cannot be asked instead, because an
+        // original name being in use does not mean it is this file using it.
+        var restored: [URL: RenameItem] = [:]
+        for (entry, outcome) in zip(record.entries, result) {
+            restored[entry.newURL] = RenameItem(url: outcome.currentURL)
         }
-
-        // Also keep any items that weren't part of the undo
-        let undoNewURLs = Set(record.entries.map(\.newURL))
-        let keptItems = renameItems.filter { !undoNewURLs.contains($0.url) }
-        renameItems = keptItems + restoredItems
+        renameItems = renameItems.map { restored.removeValue(forKey: $0.url) ?? $0 }
+        // Files taken off the list since then come back at the end.
+        renameItems += record.entries.compactMap { restored[$0.newURL] }
 
         selectedItemIDs.removeAll()
         regeneratePreviews()
-
-        // Brief feedback — reuse results overlay concept is overkill for undo,
-        // just log to let user know it's done
-        _ = result // (reverted, failed) — already reflected in the updated file list
     }
 }

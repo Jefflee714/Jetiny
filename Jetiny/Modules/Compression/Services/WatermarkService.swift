@@ -9,9 +9,15 @@ enum WatermarkService {
     // MARK: - Public API
 
     /// Apply watermark to a CGImage. Returns the original image if mode is .none.
-    static func applyWatermark(to image: CGImage, settings: WatermarkSettings) -> CGImage {
+    ///
+    /// Throws when the watermark is a picture that cannot be read. Someone who asked
+    /// for a watermark would otherwise hand out images without one, unaware of it.
+    static func applyWatermark(to image: CGImage, settings: WatermarkSettings) throws -> CGImage {
         guard settings.mode != .none else { return image }
         guard settings.opacity > 0 else { return image }
+        if settings.mode == .image, !canRead(settings.imageSettings) {
+            throw ProcessingFailure.watermarkImageUnreadable
+        }
 
         let width = image.width
         let height = image.height
@@ -82,6 +88,12 @@ enum WatermarkService {
         return context.makeImage() ?? image
     }
 
+    private static func canRead(_ settings: ImageWatermarkSettings) -> Bool {
+        guard let imageURL = settings.imageURL,
+              let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil) else { return false }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil) != nil
+    }
+
     // MARK: - Tiled Watermark
 
     private static func drawTiledWatermark(
@@ -145,10 +157,18 @@ enum WatermarkService {
         let startX = cx - CGFloat(cols / 2) * stepX
         let startY = cy - CGFloat(rows / 2) * stepY
 
+        // The grid is a square around the image, so on a long, narrow one nearly all of
+        // it, easily millions, lies outside. Only those that can touch the image are drawn.
+        let turned = CGAffineTransform(translationX: cx, y: cy).rotated(by: rotation).translatedBy(x: -cx, y: -cy)
+        let reach = hypot(wmSize.width, wmSize.height)
+
         for row in 0..<rows {
             for col in 0..<cols {
                 let x = startX + CGFloat(col) * stepX
                 let y = startY + CGFloat(row) * stepY
+
+                let middle = CGPoint(x: x + wmSize.width / 2, y: y + wmSize.height / 2).applying(turned)
+                guard abs(middle.x - cx) <= cx + reach, abs(middle.y - cy) <= cy + reach else { continue }
 
                 switch settings.mode {
                 case .text:

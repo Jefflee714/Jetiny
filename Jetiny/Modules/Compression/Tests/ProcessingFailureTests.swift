@@ -38,7 +38,8 @@ struct ProcessingFailureTests {
         let cases: [ProcessingFailure] = [
             .cannotReadImage, .cannotDecodeImage, .cannotCreateImageOutput,
             .cannotWriteImage, .unsupportedOutputFormat,
-            .webpEncodingFailed(detail: "bad header"),
+            .webpEncodingFailed(detail: "bad header"), .tooLargeForWebP,
+            .noIconSizeFits, .watermarkImageUnreadable, .svgNeedsOtherFiles, .svgIsBlank, .outputTooLarge,
             .cannotLoadVideo, .cannotCreateVideoOutput, .cannotWriteVideo,
             .noFramesExtracted,
             .outputDirectoryNotWritable, .cloudFileNotDownloaded,

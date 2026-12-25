@@ -40,6 +40,10 @@ final class CanvasViewModel {
     var showBatchResults = false
     var showNotWritableError = false
 
+    /// How many SVG files were left out the last time files were added.
+    private(set) var rejectedSVGCount = 0
+    var showSVGNotice = false
+
     // MARK: - Preview
 
     /// The composed canvas for the selected image, produced by the *same* pipeline
@@ -148,12 +152,19 @@ final class CanvasViewModel {
         Task.detached(priority: .userInitiated) { [weak self] in
             // `CanvasItem.init?` is the acceptance test as well as the constructor:
             // it returns nil for anything that is not a still image.
-            let found = FileDiscovery.discover(at: urls) { CanvasItem(url: $0) }
+            var svgCount = 0
+            let found = FileDiscovery.discover(at: urls) { url -> CanvasItem? in
+                if CanvasItem.isSVG(url) { svgCount += 1 }
+                return CanvasItem(url: url)
+            }
+            let rejected = svgCount
             await MainActor.run {
                 guard let self else { return }
                 let known = Set(self.items.map(\.url))
                 self.items.append(contentsOf: found.filter { !known.contains($0.url) })
                 self.isLoadingFiles = false
+                self.rejectedSVGCount = rejected
+                self.showSVGNotice = rejected > 0
                 if self.selectedItemID == nil { self.selectedItemID = self.items.first?.id }
                 self.regeneratePreview()
             }

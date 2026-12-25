@@ -117,9 +117,12 @@ private struct CanvasPlacementSection: View {
                     Text("內距")
                     VStack(alignment: .leading, spacing: 8) {
                         if separateEdges {
+                            // Two by two: four in a row are wider than the column.
                             HStack(spacing: 6) {
                                 edgeField("上", value: $vm.settings.padding.top)
                                 edgeField("下", value: $vm.settings.padding.bottom)
+                            }
+                            HStack(spacing: 6) {
                                 edgeField("左", value: $vm.settings.padding.left)
                                 edgeField("右", value: $vm.settings.padding.right)
                             }

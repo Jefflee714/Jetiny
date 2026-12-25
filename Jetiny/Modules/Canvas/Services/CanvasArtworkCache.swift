@@ -7,6 +7,10 @@ import Foundation
 /// afterwards, which is the case `@unchecked` exists for.
 struct CanvasArtwork: @unchecked Sendable {
     let image: CGImage
+    /// The longest side of the source file, and of what it was decoded to before
+    /// trimming. Together they say how many of its pixels are left.
+    let sourceSide: Int
+    let decodedSide: Int
 }
 
 /// Caches the expensive half of composing a thumbnail.
@@ -25,6 +29,11 @@ struct CanvasArtwork: @unchecked Sendable {
 /// Note that for grid thumbnails the decode size is **constant**:
 /// `thumbnailRules` always scales the canvas to the same longest edge, so
 /// changing the real canvas size does not invalidate anything here either.
+///
+/// The exception is a source that has to be decoded again, larger, because it is mostly
+/// margin; see `largerSide`. The second decode shares the entry of the first. As an entry
+/// of its own it halved the number of images that fit, and past that number a slider
+/// drag was back to reading every file.
 actor CanvasArtworkCache {
     static let shared = CanvasArtworkCache()
 
@@ -75,22 +84,31 @@ actor CanvasArtworkCache {
 
     private struct Entry {
         let artwork: CanvasArtwork
+        /// The latest larger decode, with the size that was asked for.
+        var larger: (side: Int, artwork: CanvasArtwork)?
         var lastUsed: UInt64
     }
 
     private var entries: [Key: Entry] = [:]
     private var clock: UInt64 = 0
 
-    func cached(_ key: Key) -> CanvasArtwork? {
+    /// - Parameter side: the size of the larger decode, when that is the one wanted.
+    func cached(_ key: Key, side: Int? = nil) -> CanvasArtwork? {
         guard var entry = entries[key] else { return nil }
         clock &+= 1
         entry.lastUsed = clock
         entries[key] = entry
-        return entry.artwork
+        guard let side else { return entry.artwork }
+        return entry.larger?.side == side ? entry.larger?.artwork : nil
     }
 
-    func store(_ artwork: CanvasArtwork, for key: Key) {
+    func store(_ artwork: CanvasArtwork, for key: Key, side: Int? = nil) {
         clock &+= 1
+        if let side {
+            // Gone if it was evicted in the meantime: then it is simply decoded again.
+            entries[key]?.larger = (side, artwork)
+            return
+        }
         entries[key] = Entry(artwork: artwork, lastUsed: clock)
         evictIfNeeded()
     }

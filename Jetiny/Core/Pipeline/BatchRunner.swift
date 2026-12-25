@@ -30,9 +30,10 @@ final class BatchRunner {
     // MARK: Configuration
 
     struct Configuration {
-        /// 0 or less means "decide from the units' declared costs".
+        /// 0 or less means "decide from the units' declared costs". Does not lift
+        /// `.exclusive`: a batch holding such a unit still runs one at a time.
         var maxConcurrencyOverride: Int = 0
-        /// Pause briefly before scheduling more work once resident memory exceeds this.
+        /// Pause briefly before scheduling more work once the process uses more than this.
         var memoryBudgetMB: Int
         /// Shown to the system in Activity Monitor's energy tab.
         var activityReason: String
@@ -137,12 +138,12 @@ final class BatchRunner {
         overallProgress = Double(finished) / Double(max(totalCount, 1))
     }
 
-    /// Reproduces the previous hardcoded rule, but driven by declared costs
-    /// rather than by inspecting image dimensions here:
-    /// RAW or >30MP → 1, >10MP → 2, otherwise 4.
+    /// Any `.exclusive` unit → 1, whatever the override says: "must run alone" is
+    /// about not running out of memory, not a default to be tuned. Otherwise the
+    /// override if there is one, else any `.heavy` unit → 2, else 4.
     private static func concurrencyLimit(for units: [BatchUnit], override: Int) -> Int {
-        if override > 0 { return override }
         if units.contains(where: { $0.cost == .exclusive }) { return 1 }
+        if override > 0 { return override }
         if units.contains(where: { $0.cost == .heavy }) { return 2 }
         return 4
     }

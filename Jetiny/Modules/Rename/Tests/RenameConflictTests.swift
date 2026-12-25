@@ -68,6 +68,21 @@ struct RenameConflictTests {
         #expect(previews[1].newName.hasSuffix(".png"))
     }
 
+    @Test("A dot that does not start an extension belongs to the name", arguments: [
+        ("Notes v1.2 final", "Notes v1.2 final_A"),
+        ("Dr. Smith", "Dr. Smith_A"),
+        ("會議記錄 v1.2 最終版", "會議記錄 v1.2 最終版_A"),
+        ("Notes v1.2 final.pdf", "Notes v1.2 final_A.pdf"),
+        ("archive.tar.gz", "archive.tar_A.gz"),
+        ("README", "README_A"),
+    ])
+    func dotsInNames(name: String, renamed: String) {
+        var settings = RenameSettings()
+        settings.mode = .addText
+        settings.addTextSettings = AddTextSettings(prefix: "", suffix: "_A")
+        #expect(RenameService.generatePreviews(items: items(name), settings: settings)[0].newName == renamed)
+    }
+
     // MARK: - Batch-internal conflicts
 
     @Test("Two files reduced to the same name are flagged as conflicting")
@@ -89,25 +104,28 @@ struct RenameConflictTests {
         #expect(collided.contains { $0.isEmpty || $0.hasConflict })
     }
 
-    @Test("Case-only differences are treated as conflicting on a case-insensitive volume")
-    func caseOnlyDifferenceConflicts() {
-        // APFS is case-insensitive by default: "photo_01.jpg" and "PHOTO_01.jpg"
-        // are the same file on disk. Conflict detection lowercases its keys
-        // (RenameService uses `newName.lowercased()`), so these must collide.
+    @Test("New names that differ only in case count as the same name")
+    func namesDifferingOnlyInCaseConflict() {
+        // APFS is case-insensitive by default, so "x1.jpg" and "X1.jpg" would be
+        // one file on disk.
         let previews = RenameService.generatePreviews(
-            items: items("a.jpg", "b.jpg"),
-            settings: replaceSettings(find: "a", with: "x", caseSensitive: false)
+            items: items("ax1.jpg", "aX1.jpg"),
+            settings: replaceSettings(find: "a", with: "", caseSensitive: true)
         )
 
-        // Sanity: the detection key is case-insensitive, so build a direct collision.
-        let direct = RenameService.generatePreviews(
+        #expect(previews.map(\.newName) == ["x1.jpg", "X1.jpg"])
+        #expect(previews.allSatisfy { $0.hasConflict })
+    }
+
+    @Test("Sources that differ only in case still get distinct numbered names")
+    func numberingSourcesDifferingOnlyInCase() {
+        let previews = RenameService.generatePreviews(
             items: items("lower.jpg", "LOWER.jpg"),
             settings: formatSettings(text: "same", start: 1, digits: 2)
         )
 
-        #expect(previews.count == 2)
-        // Sequential numbering keeps them distinct even for case-variant sources
-        #expect(direct.allSatisfy { !$0.hasConflict })
+        #expect(previews.map(\.newName) == ["same_01.jpg", "same_02.jpg"])
+        #expect(previews.allSatisfy { !$0.hasConflict })
     }
 
     // MARK: - Illegal characters

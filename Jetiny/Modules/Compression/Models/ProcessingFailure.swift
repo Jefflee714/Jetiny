@@ -14,6 +14,18 @@ enum ProcessingFailure: Error, Equatable, Sendable {
     case cannotWriteImage
     case unsupportedOutputFormat
     case webpEncodingFailed(detail: String)
+    /// Longer or wider than the WebP format can describe.
+    case tooLargeForWebP
+    /// The image is smaller than every icon size asked for.
+    case noIconSizeFits
+    /// An image watermark is wanted, but no picture was chosen or it cannot be opened.
+    case watermarkImageUnreadable
+
+    // MARK: SVG
+    /// It refers to images, fonts or styles that are not in the file itself.
+    case svgNeedsOtherFiles
+    case svgIsBlank
+    case outputTooLarge
 
     // MARK: Video
     case cannotLoadVideo

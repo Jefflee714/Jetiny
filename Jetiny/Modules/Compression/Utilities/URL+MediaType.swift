@@ -14,6 +14,11 @@ extension URL {
         return nil
     }
 
+    /// SVG needs its own way in: ImageIO, which reads every other image, cannot open it.
+    var isSVG: Bool {
+        UTType(filenameExtension: pathExtension)?.conforms(to: .svg) ?? false
+    }
+
     var isMediaFile: Bool {
         mediaType != nil
     }

@@ -43,7 +43,7 @@ struct AnimationOutputTests {
     }
 
     /// An animated GIF written by ImageIO, one solid colour per frame.
-    private static func writeGIF(to url: URL, delays: [Double], loopCount: Int) throws {
+    private static func writeGIF(to url: URL, delays: [Double], loopCount: Int, width: Int = 40, height: Int = 30) throws {
         guard let destination = CGImageDestinationCreateWithURL(
             url as CFURL, UTType.gif.identifier as CFString, delays.count, nil
         ) else { throw FixtureError() }
@@ -53,7 +53,7 @@ struct AnimationOutputTests {
             let frameProperties = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]]
             CGImageDestinationAddImage(
                 destination,
-                solidImage(color: colors[index % colors.count]),
+                solidImage(width: width, height: height, color: colors[index % colors.count]),
                 frameProperties as CFDictionary
             )
         }
@@ -152,6 +152,17 @@ struct AnimationOutputTests {
         try decode(url, timing: kCGImagePropertyWebPDictionary, delay: kCGImagePropertyWebPDelayTime, loop: kCGImagePropertyWebPLoopCount)
     }
 
+    /// The delays as the file holds them, in hundredths of a second. The system
+    /// reports very short ones the way a browser would play them.
+    private static func rawGIFDelays(_ url: URL) throws -> [Int] {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw FixtureError() }
+        return (0..<CGImageSourceGetCount(source)).map { index in
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+            let timing = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+            return Int(((timing?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? -1) * 100).rounded())
+        }
+    }
+
     private static func decodeGIF(_ url: URL) throws -> Decoded {
         try decode(url, timing: kCGImagePropertyGIFDictionary, delay: kCGImagePropertyGIFDelayTime, loop: kCGImagePropertyGIFLoopCount)
     }
@@ -167,6 +178,20 @@ struct AnimationOutputTests {
             context.draw(image, in: CGRect(x: -image.width / 2, y: -image.height / 2, width: image.width, height: image.height))
         }
         return pixel
+    }
+
+    /// Unfinished files of this format that appeared after `before` was taken and stay.
+    /// Other tests convert at the same time, and theirs are gone within seconds.
+    private static func leftInScratch(since before: Set<String>, format: OutputVideoFormat) async throws -> Set<String> {
+        func present() throws -> Set<String> {
+            try Set(FileManager.default.contentsOfDirectory(atPath: FileService.tempDirectory.path))
+        }
+        var left = try present().subtracting(before).filter { $0.contains(".\(format.fileExtension)") }
+        for _ in 0..<100 where !left.isEmpty {
+            try await Task.sleep(for: .milliseconds(100))
+            left.formIntersection(try present())
+        }
+        return left
     }
 
     /// The channel (0 = red, 1 = green, 2 = blue) that clearly dominates, or nil.
@@ -258,6 +283,44 @@ extension AnimationOutputTests {
 
 extension AnimationOutputTests {
 
+    @Test("A GIF plays at the speed asked for, whatever the frame rate", arguments: [30, 24, 15, 7, 1])
+    func gifKeepsItsSpeed(fps: Int) throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("speed.gif")
+
+        let sink = try GIFSink(url: url, frameCapacity: fps * 4, loopCount: 0)
+        for index in 0..<fps * 4 {
+            try sink.add(Self.solidImage(color: Self.colors[index % 3]), delay: 1 / Double(fps))
+        }
+        try sink.finish()
+
+        let delays = try Self.decodeGIF(url).delays
+        #expect(delays.count == fps * 4)
+        #expect(abs(delays.reduce(0, +) - 4) <= 0.0101, "\(delays.reduce(0, +)) seconds")
+        #expect(delays.allSatisfy { abs($0 - 1 / Double(fps)) <= 0.0101 })
+    }
+
+    @Test("Very short frames are not evened out into ones that browsers slow down")
+    func gifFramesStayPlayable() throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("short.gif")
+
+        let delays = Array(repeating: 0.015, count: 20) + [1, 0.01]
+        let sink = try GIFSink(url: url, frameCapacity: delays.count, loopCount: 0)
+        for (index, delay) in delays.enumerated() {
+            try sink.add(Self.solidImage(color: Self.colors[index % 3]), delay: delay)
+        }
+        try sink.finish()
+
+        let written = try Self.rawGIFDelays(url)
+        #expect(written.prefix(20).allSatisfy { $0 == 2 }, "\(written)")
+        // The short ones ran over, but a long frame does not pay for all of them.
+        #expect(written[20] >= 99, "\(written)")
+        #expect(written[21] == 1, "\(written)")
+    }
+
     @Test("A multi-frame GIF is an animation; a single-frame GIF stays a still")
     func animationDetection() throws {
         let dir = try Self.makeTempDirectory()
@@ -320,6 +383,30 @@ extension AnimationOutputTests {
         Self.expectClose(decoded.delays, [0.1, 0.2, 0.3])
     }
 
+    /// ImageIO's GIF writer reads the frames last to first, and works out one that has
+    /// not been drawn yet from the first frame on: time grew with the square of the
+    /// number of frames, to minutes for a GIF of ordinary length.
+    @Test("A long animated GIF converts to GIF without the time running away")
+    func longGIFToGIF() async throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("long.gif")
+        try Self.writeGIF(to: source, delays: Array(repeating: 0.1, count: 120), loopCount: 0, width: 640, height: 480)
+
+        var settings = CompressionSettings()
+        settings.outputVideoFormat = .gif
+        settings.outputDirectoryURL = dir
+        let started = ContinuousClock.now
+        let result = try await AnimatedImageService().convert(sourceURL: source, settings: settings, progressHandler: { _ in })
+        let elapsed = ContinuousClock.now - started
+
+        #expect(result.frameCoverage == FrameCoverage(expected: 120, produced: 120))
+        #expect(elapsed < .seconds(5), "took \(elapsed)")
+        let decoded = try Self.decodeGIF(result.outputURL)
+        #expect(decoded.width == 640 && decoded.height == 480)
+        #expect(decoded.centres.map(Self.dominantChannel) == (0..<120).map { $0 % 3 })
+    }
+
     @Test("A video converts to animated WebP at the chosen frame rate")
     func videoToWebP() async throws {
         let dir = try Self.makeTempDirectory()
@@ -341,6 +428,84 @@ extension AnimationOutputTests {
         Self.expectClose(decoded.delays, Array(repeating: 0.2, count: 10))
     }
 
+    @Test("Every sampled frame of a video is there, in the order it plays", arguments: OutputVideoFormat.allCases)
+    func videoFramesInOrder(format: OutputVideoFormat) async throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("clip.mp4")
+        try await Self.writeVideo(to: source, frameCount: 30, fps: 30)   // red rises all the way
+
+        var settings = CompressionSettings()
+        settings.outputVideoFormat = format
+        settings.frameRate = 10
+        settings.outputDirectoryURL = dir
+        let result = try await VideoProcessingService().convert(sourceURL: source, settings: settings, progressHandler: { _ in })
+
+        #expect(result.frameCoverage == FrameCoverage(expected: 10, produced: 10))
+        let decoded = try format == .gif ? Self.decodeGIF(result.outputURL) : Self.decodeWebP(result.outputURL)
+        let reds = decoded.centres.map { Int($0[0]) }
+        #expect(reds.count == 10)
+        #expect(zip(reds, reds.dropFirst()).allSatisfy { $0 < $1 }, "\(reds)")
+    }
+
+    @Test("Cancelling stops a video that is being converted and leaves nothing behind",
+          arguments: OutputVideoFormat.allCases)
+    @MainActor
+    func cancellingStopsVideo(format: OutputVideoFormat) async throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("clip.mp4")
+        try await Self.writeVideo(to: source, frameCount: 600, fps: 30)
+        let scratchBefore = try Set(FileManager.default.contentsOfDirectory(atPath: FileService.tempDirectory.path))
+
+        var settings = CompressionSettings()
+        settings.outputVideoFormat = format
+        settings.frameRate = 30
+        let service = CompressionBatchService(), chosen = settings
+        let batch = Task { await service.startBatch(items: [MediaItem(url: source)], settings: chosen) }
+        // Until some frames are in, so that it is stopped in the middle.
+        while (service.tasks.first?.progress ?? 0) < 0.02, !(service.tasks.first?.status.isCompleted ?? false) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        service.cancel()
+        await batch.value
+
+        #expect(service.tasks.map(\.status) == [.cancelled])
+        #expect(service.completedCount == 0 && service.failedCount == 0)
+        #expect(service.overallProgress == 1 && !service.isProcessing)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["clip.mp4"])
+        let left = try await Self.leftInScratch(since: scratchBefore, format: format)
+        #expect(left.isEmpty, "\(left)")
+    }
+
+    @Test("Cancelling stops an animated image that is being converted and leaves nothing behind",
+          arguments: OutputVideoFormat.allCases)
+    @MainActor
+    func cancellingStopsAnimatedImage(format: OutputVideoFormat) async throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("clip.gif")
+        try Self.writeGIF(to: source, delays: Array(repeating: 0.1, count: 400), loopCount: 0, width: 320, height: 240)
+        let scratchBefore = try Set(FileManager.default.contentsOfDirectory(atPath: FileService.tempDirectory.path))
+
+        var settings = CompressionSettings()
+        settings.outputVideoFormat = format
+        let service = CompressionBatchService(), chosen = settings
+        let batch = Task { await service.startBatch(items: [MediaItem(url: source)], settings: chosen) }
+        // Until some frames are in, so that it is stopped in the middle.
+        while (service.tasks.first?.progress ?? 0) < 0.02, !(service.tasks.first?.status.isCompleted ?? false) {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        service.cancel()
+        await batch.value
+
+        #expect(service.tasks.map(\.status) == [.cancelled])
+        #expect(service.completedCount == 0 && service.failedCount == 0)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["clip.gif"])
+        let left = try await Self.leftInScratch(since: scratchBefore, format: format)
+        #expect(left.isEmpty, "\(left)")
+    }
+
     @Test("A video still converts to GIF when GIF is chosen")
     func videoToGIF() async throws {
         let dir = try Self.makeTempDirectory()
@@ -358,6 +523,28 @@ extension AnimationOutputTests {
         let decoded = try Self.decodeGIF(result.outputURL)
         #expect(decoded.frameCount == 10)
         Self.expectClose(decoded.delays, Array(repeating: 0.2, count: 10))
+    }
+
+    @Test("Without the suffix, animations and videos take the source's name and are numbered when it is taken")
+    func namesWithoutSuffix() async throws {
+        let dir = try Self.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let gif = dir.appendingPathComponent("clip.gif")
+        try Self.writeGIF(to: gif, delays: [0.1, 0.2], loopCount: 0)
+        let gifBytes = try Data(contentsOf: gif)
+        let video = dir.appendingPathComponent("movie.mp4")
+        try await Self.writeVideo(to: video, frameCount: 10, fps: 10)
+
+        var settings = CompressionSettings()
+        settings.outputVideoFormat = .gif
+        settings.frameRate = 5
+        settings.addsNameSuffix = false
+        let fromGIF = try await AnimatedImageService().convert(sourceURL: gif, settings: settings, progressHandler: { _ in })
+        let fromVideo = try await VideoProcessingService().convert(sourceURL: video, settings: settings, progressHandler: { _ in })
+
+        #expect(fromGIF.outputURL.lastPathComponent == "clip_1.gif")
+        #expect(try Data(contentsOf: gif) == gifBytes)
+        #expect(fromVideo.outputURL.lastPathComponent == "movie.gif")
     }
 }
 
@@ -462,8 +649,8 @@ extension AnimationOutputTests {
         let largeItem = MediaItem(url: large)
         #expect(largeItem.mediaType == .animation)
         #expect(largeItem.pixelWidth == 3000 && largeItem.pixelHeight == 3000)
-        #expect(processor.cost(for: largeItem) == .exclusive)
-        #expect(processor.cost(for: MediaItem(url: small)) == .heavy)
+        #expect(processor.cost(for: largeItem, settings: CompressionSettings()) == .exclusive)
+        #expect(processor.cost(for: MediaItem(url: small), settings: CompressionSettings()) == .heavy)
     }
 
     @Test("Absurd frame delays and loop counts are clamped instead of overflowing")

@@ -32,6 +32,10 @@ class CompressionViewModel {
         mediaItems.contains { $0.mediaType == .image }
     }
 
+    var hasSVGs: Bool {
+        mediaItems.contains { $0.isSVG }
+    }
+
     var hasVideos: Bool {
         mediaItems.contains { $0.mediaType == .video }
     }
@@ -172,7 +176,9 @@ class CompressionViewModel {
     }
 
     private func executeProcessing() async {
-        await batchService.startBatch(items: mediaItems, settings: settings)
+        var batchSettings = settings
+        batchSettings.addsNameSuffix = !CompressionPreferences.shared.omitOutputSuffix
+        await batchService.startBatch(items: mediaItems, settings: batchSettings)
         showBatchResults = true
     }
 

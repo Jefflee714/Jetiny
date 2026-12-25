@@ -27,11 +27,14 @@ actor AnimatedImageService {
         }
 
         let format = settings.outputVideoFormat
-        let outputURL = OutputPath.forSource(
-            sourceURL,
+        let reservation = try OutputPath.reserve(
+            for: sourceURL,
             format: format.fileExtension,
-            outputDirectory: settings.outputDirectoryURL
+            outputDirectory: settings.outputDirectoryURL,
+            addsSuffix: settings.addsNameSuffix
         )
+        defer { reservation.release() }
+        let outputURL = reservation.url
         let tempURL = FileService.tempDirectory.appendingPathComponent(UUID().uuidString + "." + format.fileExtension)
 
         let sink = try AnimationOutput.makeSink(
@@ -45,6 +48,9 @@ actor AnimatedImageService {
         var framesAdded = 0
         do {
             for index in 0..<framesToRead {
+                // Stopping is safe at any point: nothing has reached the user's folder yet.
+                try Task.checkCancellation()
+
                 // Same guard as video: a GIF destination holds every frame until it
                 // finalizes. Stopping early is reported through `frameCoverage`.
                 if sink.buffersAllFrames && index > 0 && index % 50 == 0
@@ -53,16 +59,18 @@ actor AnimatedImageService {
                 }
                 try autoreleasepool {
                     guard let frame = CGImageSourceCreateImageAtIndex(source, index, nil) else { return }
-                    let sized = Self.fitted(frame, maxWidth: settings.videoMaxWidth)
+                    let sized = Self.fitted(frame, maxWidth: settings.videoMaxWidth, drawn: sink.buffersAllFrames)
                     try sink.add(sized, delay: Self.delay(of: source, at: index))
                     framesAdded += 1
                 }
                 progressHandler(Double(index + 1) / Double(framesToRead))
             }
             guard framesAdded > 0 else { throw ProcessingFailure.cannotDecodeImage }
+            try Task.checkCancellation()
             try sink.finish()
+            try Task.checkCancellation()
         } catch {
-            try? FileManager.default.removeItem(at: tempURL)
+            FileService.removeUnfinished(tempURL)
             throw error
         }
 
@@ -122,12 +130,22 @@ actor AnimatedImageService {
     }
 
     /// The frame scaled down to `maxWidth`, keeping its aspect ratio. Never scales up.
-    private static func fitted(_ frame: CGImage, maxWidth: Int?) -> CGImage {
-        guard let maxWidth, maxWidth > 0, frame.width > maxWidth else { return frame }
-        let height = max(Int((Double(frame.height) * Double(maxWidth) / Double(frame.width)).rounded()), 1)
+    ///
+    /// - Parameter drawn: also draw a frame that keeps its size. ImageIO works a frame
+    ///   out only when its pixels are read, starting from the first one of the file, and
+    ///   its GIF writer reads them last to first. Handed over as they are, 100 frames
+    ///   took 40 seconds to write and 50 took 11.
+    private static func fitted(_ frame: CGImage, maxWidth: Int?, drawn: Bool) -> CGImage {
+        var width = frame.width, height = frame.height
+        if let maxWidth, maxWidth > 0, width > maxWidth {
+            height = max(Int((Double(height) * Double(maxWidth) / Double(width)).rounded()), 1)
+            width = maxWidth
+        } else if !drawn {
+            return frame
+        }
         guard let context = CGContext(
             data: nil,
-            width: maxWidth,
+            width: width,
             height: height,
             bitsPerComponent: 8,
             bytesPerRow: 0,
@@ -135,7 +153,7 @@ actor AnimatedImageService {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return frame }
         context.interpolationQuality = .high
-        context.draw(frame, in: CGRect(x: 0, y: 0, width: maxWidth, height: height))
+        context.draw(frame, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage() ?? frame
     }
 }

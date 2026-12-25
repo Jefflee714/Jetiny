@@ -5,14 +5,33 @@ struct PreviewComparisonView: View {
     @Environment(CompressionViewModel.self) private var appVM
     @State private var originalImage: NSImage?
     @State private var compressedImage: NSImage?
+    /// What an ICO holds, instead of `compressedImage`.
+    @State private var iconImages: [CGImage] = []
     @State private var compressedSize: Int64?
-    @State private var debounceTask: Task<Void, Never>?
+    /// Why there is nothing to show.
+    @State private var failure: ProcessingFailure?
     @State private var isGenerating = false
+    /// The file `compressedImage` belongs to.
+    @State private var previewedItemID: UUID?
+    /// Kept for the life of the view, so that measurements queue up on it.
+    @State private var sizeService = ImageProcessingService()
 
     var body: some View {
         GroupBox("預覽對比") {
             VStack(spacing: 12) {
-                if originalImage != nil || compressedImage != nil {
+                if let failure {
+                    Text(failure.userMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 100)
+                } else if !iconImages.isEmpty {
+                    IconPreview(images: iconImages)
+                    if let compressedSize {
+                        Text(compressedSize.formattedFileSize)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                } else if originalImage != nil || compressedImage != nil {
                     HStack(spacing: 16) {
                         // Original
                         VStack(spacing: 4) {
@@ -64,11 +83,11 @@ struct PreviewComparisonView: View {
                                         }
                                     }
                             }
-                            if let compressedSize {
-                                Text(compressedSize.formattedFileSize)
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                            }
+                            // The line stays while the size is being worked out, so
+                            // the two images keep level with each other.
+                            Text(compressedSize?.formattedFileSize ?? " ")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -78,7 +97,9 @@ struct PreviewComparisonView: View {
                         let saved = Double(item.fileSize - compressedSize) / Double(item.fileSize) * 100
                         HStack {
                             Text("\(item.formattedSize) → \(compressedSize.formattedFileSize)")
-                            if saved > 0 {
+                            if item.isSVG {
+                                // Drawing instructions against pixels: a percentage says nothing.
+                            } else if saved > 0 {
                                 Text("(壓縮 \(String(format: "%.0f", saved))%)")
                                     .foregroundStyle(.green)
                             } else {
@@ -87,6 +108,10 @@ struct PreviewComparisonView: View {
                             }
                         }
                         .font(.caption)
+                    } else if isGenerating && canMeasureSize {
+                        // Holds the summary's place, so nothing below moves when it arrives.
+                        Text(" ")
+                            .font(.caption)
                     }
                 } else {
                     ProgressView()
@@ -96,76 +121,141 @@ struct PreviewComparisonView: View {
             .padding(4)
         }
         .task(id: item.id) {
-            originalImage = await loadThumbnail()
-            await generateCompressedPreview()
+            let thumbnail = await loadThumbnail()
+            guard !Task.isCancelled else { return }
+            originalImage = thumbnail
         }
-        .onChange(of: appVM.settings.quality) { _, _ in debouncedGenerate() }
-        .onChange(of: appVM.settings.outputImageFormat) { _, _ in debouncedGenerate() }
-        .onChange(of: appVM.settings.maxWidth) { _, _ in debouncedGenerate() }
-        .onChange(of: appVM.settings.watermark) { _, _ in debouncedGenerate() }
-        .onDisappear {
-            debounceTask?.cancel()
-            debounceTask = nil
+        .task(id: request) {
+            await refresh()
         }
     }
 
-    private func debouncedGenerate() {
-        debounceTask?.cancel()
-        debounceTask = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            await generateCompressedPreview()
-        }
+    private var canMeasureSize: Bool {
+        ImageProcessor().canMeasureOutputSize(of: item, settings: appVM.settings)
+    }
+
+    /// Everything the right-hand side depends on. A change to any of it starts a
+    /// new refresh and cancels the one under way.
+    private struct Request: Equatable {
+        let itemID: UUID
+        let format: OutputImageFormat
+        let quality: Double
+        let maxWidth: Int?
+        let stripEXIF: Bool
+        let svgWidth: Int
+        let iconSizes: Set<Int>
+        let watermark: WatermarkSettings
+    }
+
+    private var request: Request {
+        let settings = appVM.settings
+        return Request(
+            itemID: item.id,
+            format: settings.outputImageFormat,
+            quality: settings.quality,
+            maxWidth: settings.maxWidth,
+            stripEXIF: settings.stripEXIF,
+            svgWidth: settings.svgWidth,
+            iconSizes: settings.iconSizes,
+            watermark: settings.watermark
+        )
     }
 
     private func loadThumbnail() async -> NSImage? {
         let url = item.url
         return await Task.detached(priority: .medium) {
-            NSImage.thumbnail(from: url, maxPixelSize: 512)
+            await MediaThumbnail.load(from: url, maxPixelSize: 512).map { NSImage(cgImage: $0) }
         }.value
     }
 
-    private func generateCompressedPreview() async {
+    /// Two steps: a small copy to look at, which is quick, then the real size,
+    /// which takes a conversion of the whole image.
+    ///
+    /// Nothing is stored after a cancellation. By then the view is showing another
+    /// file or other settings, and a late result would be shown as theirs.
+    private func refresh() async {
+        // A size belongs to the settings it was measured with; while the new one
+        // is on its way, no number is better than the old one.
+        compressedSize = nil
         isGenerating = true
-        defer { isGenerating = false }
+
+        if previewedItemID == item.id {
+            // Settings are being changed: wait for the slider to come to rest.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+        } else {
+            previewedItemID = item.id
+            compressedImage = nil
+            iconImages = []
+            failure = nil
+        }
 
         let settings = appVM.settings
+        let outcome = await renderPreview(settings: settings)
+        guard !Task.isCancelled else { return }
+        switch outcome {
+        case .success(let preview):
+            failure = nil
+            compressedImage = preview.image
+            iconImages = preview.iconImages
+            // An ICO is made in full, so its size is already the real one.
+            compressedSize = preview.iconImages.isEmpty ? nil : preview.fileSize
+        case .failure(let reason):
+            failure = reason
+            compressedImage = nil
+            iconImages = []
+        }
+
+        if canMeasureSize, compressedImage != nil {
+            let size = try? await measureSize(settings: settings)
+            guard !Task.isCancelled else { return }
+            compressedSize = size
+        }
+        isGenerating = false
+    }
+
+    private func measureSize(settings: CompressionSettings) async throws -> Int64 {
+        let drawings = try await ImageProcessor.drawings(for: item.url, settings: settings)
+        return try await sizeService.measureOutputSize(
+            sourceURL: item.url, drawings: drawings, settings: settings
+        )
+    }
+
+    private struct Preview {
+        var image: NSImage?
+        var iconImages: [CGImage] = []
+        let fileSize: Int64
+    }
+
+    private func renderPreview(settings: CompressionSettings) async -> Result<Preview, ProcessingFailure> {
         let url = item.url
-        let previewTempDir = FileService.tempDirectory
-
-        let result: (NSImage?, Int64?) = await Task.detached(priority: .medium) {
-            let service = ImageProcessingService()
-
+        return await Task.detached(priority: .medium) {
+            var previewSettings = settings
+            previewSettings.outputDirectoryURL = FileService.tempDirectory
             // Cap preview resolution to 800px to save memory and CPU
-            let previewMaxWidth = min(settings.maxWidth ?? 800, 800)
+            previewSettings.maxWidth = min(settings.maxWidth ?? 800, 800)
 
             do {
-                let result = try await service.processImage(
+                let result = try await ImageProcessingService().processImage(
                     sourceURL: url,
-                    settings: CompressionSettings(
-                        outputImageFormat: settings.outputImageFormat,
-                        quality: settings.quality,
-                        maxWidth: previewMaxWidth,
-                        stripEXIF: settings.stripEXIF,
-                        watermark: settings.watermark,
-                        outputDirectoryURL: previewTempDir
-                    ),
+                    drawings: ImageProcessor.drawings(for: url, settings: previewSettings),
+                    settings: previewSettings,
                     progressHandler: { _ in }
                 )
-
-                let image = NSImage(contentsOf: result.outputURL)
-                let size = result.compressedSize
-
                 // Clean up temp file immediately
-                try? FileManager.default.removeItem(at: result.outputURL)
+                defer { try? FileManager.default.removeItem(at: result.outputURL) }
 
-                return (image, size)
+                if settings.outputImageFormat == .ico {
+                    return .success(Preview(
+                        iconImages: try IconEncoder.read(result.outputURL), fileSize: result.compressedSize
+                    ))
+                }
+                return .success(Preview(
+                    image: NSImage(contentsOf: result.outputURL), fileSize: result.compressedSize
+                ))
             } catch {
-                return (nil, nil)
+                return .failure(.wrapping(error))
             }
         }.value
-
-        compressedImage = result.0
-        compressedSize = result.1
     }
 }

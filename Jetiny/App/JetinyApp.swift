@@ -87,20 +87,27 @@ struct JetinyApp: App {
     }
 
     private func showAboutPanel() {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.3"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5"
 
-        let credits = NSAttributedString(
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11),
+            .foregroundColor: NSColor.secondaryLabelColor,
+            .paragraphStyle: {
+                let style = NSMutableParagraphStyle()
+                style.alignment = .center
+                return style
+            }()
+        ]
+        let credits = NSMutableAttributedString(
             string: L("圖片壓縮 · 影片轉 GIF · 批次改名") + "\n\n" + L("設計開發：Jetalk") + "\njetalk.com",
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11),
-                .foregroundColor: NSColor.secondaryLabelColor,
-                .paragraphStyle: {
-                    let style = NSMutableParagraphStyle()
-                    style.alignment = .center
-                    return style
-                }()
-            ]
+            attributes: attributes
         )
+        if let licenses = Bundle.main.url(forResource: "ThirdPartyLicenses", withExtension: "txt") {
+            credits.append(NSAttributedString(string: "\n\n", attributes: attributes))
+            credits.append(NSAttributedString(
+                string: L("第三方授權"), attributes: attributes.merging([.link: licenses]) { $1 }
+            ))
+        }
 
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "Jetiny",

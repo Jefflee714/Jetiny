@@ -8,6 +8,7 @@ enum OutputImageFormat: String, CaseIterable, Identifiable {
     case webp = "WebP"
     case heic = "HEIC"
     case avif = "AVIF"
+    case ico = "ICO"
 
     var id: String { rawValue }
 
@@ -18,6 +19,7 @@ enum OutputImageFormat: String, CaseIterable, Identifiable {
         case .webp: return "webp"
         case .heic: return "heic"
         case .avif: return "avif"
+        case .ico: return "ico"
         }
     }
 
@@ -29,6 +31,7 @@ enum OutputImageFormat: String, CaseIterable, Identifiable {
         case .jpeg: return UTType.jpeg.identifier
         case .heic: return UTType.heic.identifier
         case .avif: return "public.avif"   // no `UTType` constant on macOS 14
+        case .ico: return UTType.ico.identifier
         case .webp: return nil
         }
     }
@@ -36,7 +39,7 @@ enum OutputImageFormat: String, CaseIterable, Identifiable {
     /// Whether this format supports transparency
     var supportsAlpha: Bool {
         switch self {
-        case .png, .webp, .heic, .avif: return true
+        case .png, .webp, .heic, .avif, .ico: return true
         case .jpeg: return false
         }
     }
@@ -45,7 +48,7 @@ enum OutputImageFormat: String, CaseIterable, Identifiable {
     var supportsQuality: Bool {
         switch self {
         case .jpeg, .webp, .heic, .avif: return true
-        case .png: return false
+        case .png, .ico: return false
         }
     }
 

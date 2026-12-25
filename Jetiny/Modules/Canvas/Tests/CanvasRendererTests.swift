@@ -228,6 +228,55 @@ struct CanvasRendererTests {
         #expect(CGImageDestinationFinalize(sink))
     }
 
+    @Test("A PNG that does not fit on the disk is a failure, however little is missing")
+    func fullDisk() throws {
+        func hdiutil(_ arguments: String...) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = arguments + ["-quiet"]
+            try process.run()
+            process.waitUntilExit()
+            try #require(process.terminationStatus == 0)
+        }
+
+        try withTempDir { dir in
+            let disk = dir.appendingPathComponent("disk"), dmg = dir.appendingPathComponent("disk.dmg")
+            try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
+            // HFS+ says how much is free to the byte, and APFS only after a while.
+            try hdiutil("create", "-size", "6m", "-fs", "HFS+", "-volname", "JetinyTest", dmg.path)
+            try hdiutil("attach", dmg.path, "-nobrowse", "-mountpoint", disk.path)
+            defer { try? hdiutil("detach", disk.path, "-force") }
+
+            // Nothing that compresses well, so that the file has some size.
+            let picture = try #require(TestImages.make(width: 500, height: 400) { _, _ in
+                (.random(in: 0...255), .random(in: 0...255), .random(in: 0...255), 255)
+            })
+            let whole = dir.appendingPathComponent("whole.png")
+            try CanvasRenderer.encode(picture, to: whole)
+            let size = try Data(contentsOf: whole).count
+
+            let url = disk.appendingPathComponent("picture.png"), filler = disk.appendingPathComponent("filler")
+            func leave(_ bytes: Int) throws {
+                try? FileManager.default.removeItem(at: filler)
+                var volume = statfs()
+                try #require(statfs(disk.path, &volume) == 0)
+                try Data(count: Int(volume.f_bavail) * Int(volume.f_bsize) - bytes).write(to: filler)
+            }
+
+            // Room for all but the last block, for half, and for hardly anything.
+            for room in [(size - 1) / 4096 * 4096, size / 2, 8192] {
+                try leave(room)
+                #expect(throws: CanvasFailure.cannotEncodeImage, "\(size) bytes with room for \(room)") {
+                    try CanvasRenderer.encode(picture, to: url)
+                }
+                #expect(!FileManager.default.fileExists(atPath: url.path))
+            }
+            try leave(size * 2)
+            try CanvasRenderer.encode(picture, to: url)
+            #expect(try Data(contentsOf: url).count == size)
+        }
+    }
+
     @Test("A full render writes a canvas-sized PNG beside the source")
     func rendersToDisk() throws {
         try withTempDir { dir in
@@ -299,6 +348,214 @@ struct CanvasRendererTests {
             // rather than staying at its original 80×80.
             #expect(abs(output.placement.rect.width - 160) < 1.5)
             #expect(output.placement.scale > 1.5)
+        }
+    }
+
+    // MARK: - What is accepted
+
+    @Test("Images are accepted, and an SVG is recognised but not taken")
+    func svgIsNotAccepted() throws {
+        try withTempDir { dir in
+            let logo = dir.appendingPathComponent("logo.png")
+            try writeLogo(to: logo)
+            #expect(CanvasItem(url: logo) != nil)
+            #expect(!CanvasItem.isSVG(logo))
+
+            for name in ["logo.svg", "LOGO.SVG"] {
+                let svg = dir.appendingPathComponent(name)
+                try Data("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>".utf8).write(to: svg)
+                #expect(CanvasItem(url: svg) == nil)
+                #expect(CanvasItem.isSVG(svg))
+            }
+        }
+    }
+
+    // MARK: - Thumbnails against the file
+
+    /// Judging evenness is what the grid is for, so a logo has to take up the same
+    /// part of a tile as of the file, enlarged or not.
+    @Test("A grid tile shows the artwork at the size it has in the file", arguments: [
+        (canvas: 500, multiplier: 1, source: 200), (500, 3, 200), (1_600, 1, 1_000),
+        (1_600, 2, 1_800), (120, 2, 60), (100, 1, 900),
+    ], [true, false])
+    func gridMatchesTheFile(sizes: (canvas: Int, multiplier: Int, source: Int), upscale: Bool) throws {
+        try withTempDir { dir in
+            let source = dir.appendingPathComponent("logo.png")
+            // The logo itself is the middle two fifths of the picture.
+            try writeLogo(to: source, size: sizes.source, block: sizes.source * 3 / 10...sizes.source * 7 / 10 - 1)
+
+            var rules = settings(canvas: sizes.canvas, padding: 10, alignment: .center, upscale: upscale)
+            rules.scaleMultiplier = sizes.multiplier
+            let file = try CanvasRenderer.makeImage(source: source, settings: rules)
+            let tile = try CanvasRenderer.makeImage(source: source, settings: rules.thumbnailRules(maxSide: 200))
+
+            let inFile = file.placement.rect.width / Double(file.image.width)
+            let inTile = tile.placement.rect.width / Double(tile.image.width)
+            #expect(abs(inFile - inTile) < 0.02, "\(inTile) of the tile, \(inFile) of the file")
+        }
+    }
+
+    // MARK: - Large sources that are mostly margin
+
+    /// A square of `art` pixels in the middle of a transparent picture of `size`. Drawn
+    /// rather than set pixel by pixel, because these are large.
+    private func writeWideMargins(to url: URL, size: Int, art: Int) throws {
+        let context = try #require(CGContext(
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: (size - art) / 2, y: (size - art) / 2, width: art, height: art))
+        let image = try #require(context.makeImage())
+        let sink = try #require(CGImageDestinationCreateWithURL(
+            url as CFURL, UTType.png.identifier as CFString, 1, nil
+        ))
+        CGImageDestinationAddImage(sink, image, nil)
+        #expect(CGImageDestinationFinalize(sink))
+    }
+
+    @Test("Without enlarging, a logo keeps its own size however large its margins are", arguments: [
+        // canvas, multiplier, size of the picture, size of the logo, width expected
+        (500, 1, 3_000, 300, 300), (500, 1, 6_000, 300, 300), (150, 2, 2_000, 200, 200),
+        (500, 1, 1_501, 300, 300), (100, 1, 1_500, 150, 100), (200, 1, 1_500, 1_000, 200),
+    ])
+    func keepsItsOwnSize(canvas: Int, multiplier: Int, size: Int, art: Int, expected: Int) throws {
+        try withTempDir { dir in
+            let source = dir.appendingPathComponent("logo.png")
+            try writeWideMargins(to: source, size: size, art: art)
+            var rules = settings(canvas: canvas, alignment: .center, upscale: false)
+            rules.scaleMultiplier = multiplier
+
+            let file = try CanvasRenderer.makeImage(source: source, settings: rules)
+            #expect(abs(file.placement.rect.width - Double(expected)) < 2.5, "\(file.placement.rect.width)")
+
+            // Judged in the grid, so it has to have the same size there.
+            let tile = try CanvasRenderer.makeImage(source: source, settings: rules.thumbnailRules(maxSide: 200))
+            let inFile = file.placement.rect.width / Double(file.image.width)
+            let inTile = tile.placement.rect.width / Double(tile.image.width)
+            #expect(abs(inFile - inTile) < 0.02, "\(inTile) of the tile, \(inFile) of the file")
+        }
+    }
+
+    @Test("A logo with large margins is as sharp in the file as in the source")
+    func staysSharp() throws {
+        try withTempDir { dir in
+            let source = dir.appendingPathComponent("logo.png")
+            try writeWideMargins(to: source, size: 3_000, art: 300)
+            let file = try CanvasRenderer.makeImage(
+                source: source, settings: settings(canvas: 500, alignment: .center, upscale: false)
+            )
+            // From 100 up to 400, with nothing in between clear and solid.
+            #expect(try #require(TestImages.pixel(in: file.image, x: 99, y: 250)).a == 0)
+            #expect(try #require(TestImages.pixel(in: file.image, x: 100, y: 250)).a == 255)
+            #expect(try #require(TestImages.pixel(in: file.image, x: 399, y: 250)).a == 255)
+            #expect(try #require(TestImages.pixel(in: file.image, x: 400, y: 250)).a == 0)
+        }
+    }
+
+    /// The logo is white with a black line one pixel wide. Decoded at half the size the
+    /// line is grey for good, and stretching it back does not bring it back.
+    @Test("Enlarging uses the pixels the source has before it stretches any", arguments: [
+        // size of the canvas, scale of this one image
+        (500, 1.0), (300, 1.5),
+    ])
+    func enlargingUsesTheSource(canvas: Int, scale: Double) throws {
+        try withTempDir { dir in
+            let source = dir.appendingPathComponent("logo.png")
+            let context = try #require(CGContext(
+                data: nil, width: 3_000, height: 3_000, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            context.fill(CGRect(x: 1_250, y: 1_250, width: 500, height: 500))
+            context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+            context.fill(CGRect(x: 1_500, y: 1_250, width: 1, height: 500))
+            let sink = try #require(CGImageDestinationCreateWithURL(
+                source as CFURL, UTType.png.identifier as CFString, 1, nil
+            ))
+            CGImageDestinationAddImage(sink, try #require(context.makeImage()), nil)
+            #expect(CGImageDestinationFinalize(sink))
+
+            var rules = settings(canvas: canvas, padding: canvas / 10, alignment: .center, upscale: true)
+            rules.trimMode = .alpha
+            let file = try CanvasRenderer.makeImage(
+                source: source, settings: rules, override: ItemOverride(scale: scale)
+            )
+            #expect(abs(file.placement.rect.width - Double(canvas) * 0.8 * scale) < 1)
+            #expect(file.placement.scale <= 1, "stretched \(file.placement.scale)×")
+
+            let pixels = try #require(TestImages.pixels(of: file.image))
+            let row = canvas / 2 * canvas
+            let darkest = (canvas / 2 - 5...canvas / 2 + 5).map { pixels[(row + $0) * 4] }.min() ?? 255
+            #expect(darkest < 110, "the line is only \(darkest)")
+        }
+    }
+
+    @Test("The preview is the file, pixel for pixel, also when the source is decoded twice", arguments: [true, false])
+    func previewIsTheFile(upscale: Bool) async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JetinyTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("logo.png")
+        try writeWideMargins(to: source, size: 3_000, art: 300)
+
+        let rules = settings(canvas: 500, padding: 10, alignment: .bottom, upscale: upscale)
+        let file = try CanvasRenderer.makeImage(source: source, settings: rules)
+        for _ in 0..<2 {   // decoded, then from the cache
+            let preview = try await CanvasRenderer.makeImageUsingCache(source: source, settings: rules)
+            #expect(preview.placement == file.placement)
+            #expect(TestImages.pixels(of: preview.image) == TestImages.pixels(of: file.image))
+        }
+    }
+
+    @Test("Artwork cut from a large decode does not keep the whole picture in memory")
+    func largeDecodeIsLetGo() throws {
+        try withTempDir { dir in
+            let source = dir.appendingPathComponent("logo.png")
+            try writeWideMargins(to: source, size: 3_000, art: 300)
+            let rules = settings(canvas: 500, upscale: false)
+
+            let first = try CanvasRenderer.artwork(source: source, settings: rules)
+            let side = try #require(CanvasRenderer.largerSide(for: first, settings: rules))
+            #expect(side == 3_000)
+            let artwork = try CanvasRenderer.artwork(source: source, settings: rules, side: side)
+            #expect(artwork.image.width == 300)
+            // A row of a crop is as long as a row of what it was cut from.
+            #expect(artwork.image.bytesPerRow < 3_000)
+            #expect(CanvasRenderer.largerSide(for: artwork, settings: rules) == nil)
+        }
+    }
+
+    @Test("Only a logo that has pixels left in the source is decoded again")
+    func decodesAgainOnlyWhenNeeded() throws {
+        try withTempDir { dir in
+            let source = dir.appendingPathComponent("logo.png")
+            try writeWideMargins(to: source, size: 3_000, art: 300)
+            // A tile is small, and there are many of them: less than the source has will do.
+            let tiny = dir.appendingPathComponent("tiny.png")
+            try writeWideMargins(to: tiny, size: 3_000, art: 100)
+            let enlarging = settings(canvas: 500, upscale: true)
+            for (rules, side) in [(enlarging, 3_000), (enlarging.thumbnailRules(maxSide: 200), 2_400)] {
+                #expect(CanvasRenderer.largerSide(
+                    for: try CanvasRenderer.artwork(source: tiny, settings: rules), settings: rules) == side)
+            }
+
+            // Enough pixels already: the whole picture has to be shrunk to fit.
+            let whole = settings(canvas: 500, upscale: false, trim: false)
+            #expect(CanvasRenderer.largerSide(
+                for: try CanvasRenderer.artwork(source: source, settings: whole), settings: whole) == nil)
+
+            // Decoded in full the first time, so there is nothing to gain, enlarged or not.
+            let small = dir.appendingPathComponent("small.png")
+            try writeWideMargins(to: small, size: 1_000, art: 100)
+            for upscale in [true, false] {
+                let rules = settings(canvas: 500, upscale: upscale)
+                #expect(CanvasRenderer.largerSide(
+                    for: try CanvasRenderer.artwork(source: small, settings: rules), settings: rules) == nil)
+            }
         }
     }
 

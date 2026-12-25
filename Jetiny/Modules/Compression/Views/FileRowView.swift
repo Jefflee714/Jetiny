@@ -10,7 +10,7 @@ struct FileRowView: View {
         HStack(spacing: 10) {
             // Thumbnail
             Group {
-                if let thumbnail {
+                if let thumbnail = thumbnail ?? MediaThumbnail.keptListCopy(of: item) {
                     Image(nsImage: thumbnail)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
@@ -77,14 +77,8 @@ struct FileRowView: View {
         }
         .task {
             if item.mediaType != .video {
-                thumbnail = await loadThumbnail()
+                thumbnail = await MediaThumbnail.listCopy(of: item)
             }
         }
-    }
-
-    private func loadThumbnail() async -> NSImage? {
-        await Task.detached(priority: .low) {
-            NSImage.thumbnail(from: item.url, maxPixelSize: 72)
-        }.value
     }
 }

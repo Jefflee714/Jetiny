@@ -67,7 +67,13 @@ struct CanvasItem: Identifiable, Hashable, Sendable {
     /// image qualifies; video files and documents do not.
     static func isSupportedImage(_ url: URL) -> Bool {
         guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
-        return type.conforms(to: .image)
+        return type.conforms(to: .image) && !type.conforms(to: .svg)
+    }
+
+    /// An SVG counts as an image, but Image I/O cannot open it. Recognised so that the
+    /// user can be told why it is not taken.
+    static func isSVG(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension)?.conforms(to: .svg) ?? false
     }
 
     private static func imageProperties(of url: URL) -> [CFString: Any]? {

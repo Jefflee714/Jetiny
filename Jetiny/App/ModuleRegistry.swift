@@ -14,7 +14,8 @@ final class ModuleRegistry {
         modules = [
             CompressionModule(),
             RenameModule(),
-            CanvasModule()
+            CanvasModule(),
+            TypefaceModule()
         ]
         precondition(!modules.isEmpty, "ModuleRegistry must contain at least one module")
     }

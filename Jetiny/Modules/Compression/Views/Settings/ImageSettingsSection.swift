@@ -60,26 +60,34 @@ struct ImageSettingsSection: View {
                     }
                 }
 
-                // Max width
-                HStack {
-                    Text("最大寬度")
-                        .settingsLabel()
-                    TextField("不限制", value: $vm.settings.maxWidth, format: .number)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 100)
-                        .onChange(of: appVM.settings.maxWidth) { _, newValue in
-                            // Clamp invalid values: 0 or negative → nil (no limit)
-                            if let v = newValue, v <= 0 {
+                if appVM.settings.outputImageFormat == .ico {
+                    iconSizes
+                } else {
+                    // Max width
+                    HStack {
+                        Text("最大寬度")
+                            .settingsLabel()
+                        TextField("不限制", value: $vm.settings.maxWidth, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 100)
+                            .onChange(of: appVM.settings.maxWidth) { _, newValue in
+                                // Clamp invalid values: 0 or negative → nil (no limit)
+                                if let v = newValue, v <= 0 {
+                                    appVM.settings.maxWidth = nil
+                                }
+                            }
+                        Text("px")
+                            .foregroundStyle(.secondary)
+                        if appVM.settings.maxWidth != nil {
+                            Button("清除") {
                                 appVM.settings.maxWidth = nil
                             }
+                            .font(.caption)
                         }
-                    Text("px")
-                        .foregroundStyle(.secondary)
-                    if appVM.settings.maxWidth != nil {
-                        Button("清除") {
-                            appVM.settings.maxWidth = nil
-                        }
-                        .font(.caption)
+                    }
+
+                    if appVM.hasSVGs {
+                        svgWidth
                     }
                 }
 
@@ -93,6 +101,70 @@ struct ImageSettingsSection: View {
             }
             .padding(8)
         }
+        }
+    }
+
+    // MARK: - ICO
+
+    private var iconSizes: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("ICO 尺寸")
+                .settingsLabel()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    ForEach(IconEncoder.sizes, id: \.self) { size in
+                        Toggle(isOn: includes(size)) {
+                            Text(verbatim: "\(size)")
+                                .monospacedDigit()
+                                .fixedSize()
+                        }
+                        .toggleStyle(.checkbox)
+                        // An ICO needs at least one size, so the last one stays on.
+                        .disabled(appVM.settings.iconSizes == [size])
+                    }
+                }
+                Text("比原圖大的尺寸會略過；不是正方形的圖會補上透明邊")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func includes(_ size: Int) -> Binding<Bool> {
+        Binding {
+            appVM.settings.iconSizes.contains(size)
+        } set: { isOn in
+            if isOn {
+                appVM.settings.iconSizes.insert(size)
+            } else {
+                appVM.settings.iconSizes.remove(size)
+            }
+        }
+    }
+
+    // MARK: - SVG
+
+    private var svgWidth: some View {
+        @Bindable var vm = appVM
+
+        return HStack {
+            Text("SVG 寬度")
+                .settingsLabel()
+            TextField("", value: $vm.settings.svgWidth, format: .number.grouping(.never))
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .frame(width: 100)
+                .onChange(of: appVM.settings.svgWidth) { _, newValue in
+                    let allowed = min(max(newValue, 1), SVGRenderer.maxWidth)
+                    if allowed != newValue {
+                        appVM.settings.svgWidth = allowed
+                    }
+                }
+            Text("px")
+                .foregroundStyle(.secondary)
+            Text("SVG 沒有固定像素，高度會照比例")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

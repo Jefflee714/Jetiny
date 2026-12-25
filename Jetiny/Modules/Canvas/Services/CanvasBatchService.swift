@@ -18,8 +18,8 @@ final class CanvasBatchService {
 
     /// Every unit is `.light`, and that is an honest declaration rather than an
     /// optimistic one: the source is decoded at working resolution — three times
-    /// the output, capped at 4096 — so one unit's peak buffer is bounded no matter
-    /// how large the file on disk is. Full-resolution decoding never happens here.
+    /// the output, or more for one that is mostly margin, never over 4096 — so one
+    /// unit's peak buffer is bounded no matter how large the file on disk is.
     private static let unitCost: ProcessingCost = .light
 
     /// Backpressure ceiling, 5% of system RAM with a floor, matching the rest of

@@ -164,4 +164,28 @@ struct CanvasArtworkCacheTests {
                 == key(url, large.thumbnailRules(maxSide: 200))
         )
     }
+
+    // MARK: - Room
+
+    /// Sixty images is what the cache is meant to hold. One that is decoded twice must
+    /// not take the place of another: past the limit every drag of a slider decodes the
+    /// whole grid again.
+    @Test func decodingTwiceTakesNoMoreRoom() async throws {
+        let cache = CanvasArtworkCache()
+        let image = try #require(TestImages.make(width: 2, height: 2) { _, _ in TestImages.red })
+        let first = CanvasArtwork(image: image, sourceSide: 3_000, decodedSide: 600)
+        let larger = CanvasArtwork(image: image, sourceSide: 3_000, decodedSide: 1_200)
+        let keys = (0..<60).map { key(URL(fileURLWithPath: "/nowhere/\($0).png"), CanvasSettings()) }
+
+        for key in keys {
+            await cache.store(first, for: key)
+            await cache.store(larger, for: key, side: 1_200)
+        }
+        for key in keys {
+            #expect(await cache.cached(key)?.decodedSide == 600)
+            #expect(await cache.cached(key, side: 1_200)?.decodedSide == 1_200)
+            // Another size is another picture, not close enough.
+            #expect(await cache.cached(key, side: 2_400) == nil)
+        }
+    }
 }

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct FileService {
     static let supportedImageTypes: Set<UTType> = {
-        var types: Set<UTType> = [.png, .jpeg, .gif, .tiff, .bmp, .heic, .heif, .webP, .rawImage]
+        var types: Set<UTType> = [.png, .jpeg, .gif, .tiff, .bmp, .heic, .heif, .webP, .rawImage, .svg]
         // Newer formats with no `UTType` constant on macOS 14. Listed only when this
         // Mac's ImageIO can decode them — otherwise a file would be accepted here and
         // then fail at processing time, which reads as a bug rather than as "this
@@ -52,6 +52,28 @@ struct FileService {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("Jetiny", isDirectory: true)
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         return tempDir
+    }
+
+    /// Whether a file was written to its end, going by the bytes its format ends with.
+    static func file(_ url: URL, endsWith ending: Data) -> Bool {
+        guard let file = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? file.close() }
+        guard let length = try? file.seekToEnd(), length >= ending.count,
+              (try? file.seek(toOffset: length - UInt64(ending.count))) != nil else { return false }
+        return (try? file.readToEnd()) == ending
+    }
+
+    /// Remove an output in `tempDirectory` that was abandoned halfway.
+    ///
+    /// The system writes a GIF to a hidden file next to it (`.name.gif-` and six
+    /// letters) and leaves that behind when it is not allowed to finish.
+    static func removeUnfinished(_ url: URL) {
+        let folder = url.deletingLastPathComponent(), name = url.lastPathComponent
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for entry in entries where entry == name || entry.hasPrefix(".\(name)-") {
+            // Whatever stays is cleared at the next launch.
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(entry))
+        }
     }
 
     /// Clean up temp files from previous sessions

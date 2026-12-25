@@ -135,6 +135,30 @@ struct BatchRunnerTests {
         #expect(peak == 1, "peak concurrency was \(peak), expected 1")
     }
 
+    @Test("An explicit concurrency override does not lift an exclusive unit")
+    func overrideDoesNotLiftExclusive() async {
+        let runner = BatchRunner()
+        var active = 0
+        var peak = 0
+
+        func probe(_ cost: ProcessingCost) -> BatchUnit {
+            unit(cost: cost) {
+                active += 1
+                peak = max(peak, active)
+                await Task.yield()
+                active -= 1
+                return .succeeded
+            }
+        }
+
+        var units = (0..<8).map { _ in probe(.light) }
+        units.insert(probe(.exclusive), at: 4)
+
+        await runner.run(units: units, configuration: config(concurrency: 4))
+
+        #expect(peak == 1, "peak concurrency was \(peak), expected 1")
+    }
+
     @Test("A heavy unit caps concurrency at two")
     func heavyCostCapsConcurrency() async {
         let runner = BatchRunner()

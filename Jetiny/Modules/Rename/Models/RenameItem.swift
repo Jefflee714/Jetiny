@@ -12,8 +12,11 @@ struct RenameItem: Identifiable, Hashable, Sendable {
     init(url: URL) {
         self.url = url
         self.fileName = url.lastPathComponent
-        self.fileExtension = url.pathExtension
-        self.nameWithoutExtension = url.deletingPathExtension().lastPathComponent
+        // Taken apart as text. `URL` cuts "Notes v1.2 final" down to "Notes v1" without
+        // counting the rest as an extension, so that part of the name would be lost.
+        let name = url.lastPathComponent as NSString
+        self.fileExtension = name.pathExtension
+        self.nameWithoutExtension = name.deletingPathExtension
         self.directoryURL = url.deletingLastPathComponent()
         let resourceValues = try? url.resourceValues(forKeys: [.fileSizeKey])
         self.fileSize = Int64(resourceValues?.fileSize ?? 0)

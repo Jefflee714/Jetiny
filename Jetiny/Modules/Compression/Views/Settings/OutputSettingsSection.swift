@@ -3,10 +3,11 @@ import SwiftUI
 /// Where processed files are written.
 struct OutputSettingsSection: View {
     @Environment(CompressionViewModel.self) private var appVM
+    @State private var preferences = CompressionPreferences.shared
 
     var body: some View {
         @Bindable var vm = appVM
-
+        @Bindable var prefs = preferences
 
         // Output settings
         GroupBox("輸出設定") {
@@ -31,6 +32,21 @@ struct OutputSettingsSection: View {
                     Spacer()
                     Button("選擇...") {
                         appVM.selectOutputDirectory()
+                    }
+                }
+
+                // Output name
+                HStack(alignment: .firstTextBaseline) {
+                    Text("輸出檔名")
+                        .settingsLabel()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("不加 _jetiny 後綴", isOn: $prefs.omitOutputSuffix)
+                            .toggleStyle(.checkbox)
+                        if prefs.omitOutputSuffix {
+                            Text("遇到同名檔案會自動編號，不會覆蓋")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 

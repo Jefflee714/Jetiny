@@ -1,19 +1,29 @@
 # Jetiny
 
-A lightweight macOS app for image compression and format conversion, video and animation to WebP/GIF, watermarking, batch file renaming, and uniform image layouts.
+A lightweight macOS app for image compression and format conversion, video and animation to WebP/GIF, watermarking, batch file renaming, uniform image layouts, and web font conversion.
 
-macOS 輕量圖片壓縮與轉檔工具，支援影片與動態圖片轉 WebP／GIF、自訂浮水印、批次修改檔名、統一版面。
+macOS 輕量圖片壓縮與轉檔工具，支援影片與動態圖片轉 WebP／GIF、自訂浮水印、批次修改檔名、統一版面、字體轉檔。
+
+![Drop photos in, choose WebP, press Start](Screenshots/compress.gif)
+
+Everything runs on your Mac. Files are never uploaded, and there is no account, tracking or advertising.
+
+所有處理都在你的 Mac 上完成，不會上傳檔案，不需要帳號，也沒有追蹤與廣告。
 
 ## Features / 功能
 
-Original files are never overwritten: every output gets a `_jetiny` suffix, numbered when the name is taken.
+Original files are never overwritten: when a name is already taken, the output is numbered instead. Outputs get a `_jetiny` suffix, which can be turned off for images, animations and videos.
 
-原始檔永遠不會被覆寫：輸出檔一律加上 `_jetiny` 後綴，同名時自動編號。
+原始檔永遠不會被覆寫：遇到同名檔案時，輸出檔會自動編號。輸出檔會加上 `_jetiny` 後綴，圖片、動態圖片與影片可以選擇不加。
 
 ### Image Compression / 圖片壓縮
-- Input: JPEG, PNG, GIF, WebP, TIFF, BMP, HEIC, RAW (CR2, NEF, ARW, DNG, etc.), plus AVIF and JPEG XL when macOS can read them
-- Output formats: JPEG, PNG, WebP, HEIC, AVIF (HEIC and AVIF are offered only when macOS can write them)
+- Input: JPEG, PNG, GIF, WebP, TIFF, BMP, HEIC, SVG, RAW (CR2, NEF, ARW, DNG, etc.), plus AVIF and JPEG XL when macOS can read them
+- Output formats: JPEG, PNG, WebP, HEIC, AVIF, ICO (HEIC and AVIF are offered only when macOS can write them)
+- ICO files hold any of 16, 24, 32, 48, 64, 128 and 256 px in one file, with transparency
+- SVG is drawn at the width you choose, up to 4,096 px. An SVG that needs images, fonts or styles from outside the file is reported instead of being converted without them
 - Adjustable quality (1–100%), max width, EXIF removal
+
+![Image compression settings](Screenshots/compress.png)
 
 ### Video & Animation / 影片與動態圖片
 - Convert videos (MP4, MOV and other formats macOS can play) to animated WebP or GIF
@@ -22,17 +32,25 @@ Original files are never overwritten: every output gets a `_jetiny` suffix, numb
 - Frame rate 1–30 fps for videos, max width control
 - Frame and memory limits guard long conversions; if a conversion stops early because of them, the result says so instead of reporting success
 
+![Three videos converted to animated WebP](Screenshots/video.gif)
+
 ### Watermark / 自訂浮水印
 - Text watermark: custom font, size, weight, color, shadow
 - Image watermark: adjustable size, opacity
 - 9-position placement, rotation, tiling
 
+![A text watermark repeated across a photo](Screenshots/watermark.gif)
+
 ### Batch Rename / 批次修改檔名
 - Format (text + separator + sequence number)
 - Find & replace
 - Add prefix / suffix
+- By position: count to a character from the start or the end, then insert text, remove some characters or remove everything on one side of it, with an optional sequence number
 - Live preview, conflict detection, undo support
+- Files can take over each other's names, for example when renumbering `IMG_01`–`IMG_10` in a different order
 - Case-only renames (`img` → `IMG`) work on case-insensitive disks
+
+![Six photos renamed at once, with a live preview](Screenshots/rename.gif)
 
 ### Uniform Layout / 統一版面
 - Fit a batch of differently sized images, such as logos, into canvases of the same size and export them as PNG
@@ -42,9 +60,23 @@ Original files are never overwritten: every output gets a `_jetiny` suffix, numb
 - Grid view to check the whole set at once, on a checkerboard, white or black background
 - Per-image adjustments for scale and offset
 
+![Eight logos of different sizes fitted into canvases of the same size](Screenshots/layout.gif)
+
+### Font Conversion / 字體轉檔
+- Convert between TTF, OTF, WOFF and WOFF2, in batches, into one or more formats at a time
+- WOFF2 is packed with Google's Brotli encoder at its smallest setting
+- WOFF and WOFF2 convert back to an installable font: TTF or OTF, whichever the font was made as
+- Opening WOFF2 files needs macOS 15.8.3 or later in macOS 15, 26.7.3 or later in macOS 26, or 27.2.1 or later; earlier versions have a security flaw there (CVE-2026-111497). Making WOFF2 files works on every version
+- Every result is read back and compared with the original before it is saved
+- Files holding several fonts (TTC, OTC) are not supported
+- Font licenses differ: check that yours allows converting the font and using it on the web
+
+![Five fonts converted to WOFF2 and WOFF](Screenshots/fonts.gif)
+
 ## Requirements / 系統需求
 
 - macOS 14.0+
+- Universal app for Apple silicon and Intel
 - Optimized for 8 GB RAM Macs
 
 ## Download / 下載
@@ -52,7 +84,11 @@ Original files are never overwritten: every output gets a `_jetiny` suffix, numb
 Go to [Releases](../../releases) and download the latest `.zip` file.
 Unzip and drag `Jetiny.app` to your Applications folder.
 
+The app is not notarized by Apple. If macOS blocks it on first launch, open **System Settings → Privacy & Security** and click **Open Anyway**.
+
 前往 [Releases](../../releases) 下載最新 `.zip`，解壓後將 `Jetiny.app` 拖到應用程式資料夾。
+
+這個 app 沒有經過 Apple 公證。第一次開啟如果被擋下，請到「**系統設定 → 隱私權與安全性**」按「**強制打開**」。
 
 ## Build from Source / 從原始碼編譯
 
@@ -124,8 +160,13 @@ Jetiny 採**雙授權**：
 
 | Dependency | Version | Note |
 |---|---|---|
-| [Swift-WebP](https://github.com/ainame/Swift-WebP) | 0.6.1 | Direct dependency |
-| [libwebp-Xcode](https://github.com/SDWebImage/libwebp-Xcode) | 1.5.0 | Transitive, via Swift-WebP |
+| [Swift-WebP](https://github.com/ainame/Swift-WebP) | 0.6.1 | Direct dependency (MIT) |
+| [libwebp-Xcode](https://github.com/SDWebImage/libwebp-Xcode) | 1.5.0 | Transitive, via Swift-WebP; packages Google's libwebp (BSD-3-Clause) |
+| [Brotli](https://github.com/google/brotli) | 1.2.1 | Encoder source, unmodified, in `Packages/Brotli` ([MIT](Packages/Brotli/LICENSE)) |
+
+The full texts come with the app: **Jetiny > About Jetiny > Third-Party Licenses**.
+
+完整授權文字附在 app 裡：**Jetiny > 關於 Jetiny > 第三方授權**。
 
 ## Author / 作者
 

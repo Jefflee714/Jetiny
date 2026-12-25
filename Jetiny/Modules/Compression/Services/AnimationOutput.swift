@@ -72,8 +72,11 @@ enum AnimationOutput {
 /// ImageIO's GIF writer. It holds every frame until `finish`.
 final class GIFSink: AnimationSink {
     let buffersAllFrames = true
+    private let url: URL
     private let destination: CGImageDestination
     private var frameCount = 0
+    /// What rounding has kept from the frames so far, in hundredths of a second.
+    private var owed = 0.0
 
     init(url: URL, frameCapacity: Int, loopCount: Int) throws {
         guard let destination = CGImageDestinationCreateWithURL(
@@ -90,11 +93,25 @@ final class GIFSink: AnimationSink {
             ]
         ]
         CGImageDestinationSetProperties(destination, properties as CFDictionary)
+        self.url = url
         self.destination = destination
     }
 
+    /// A GIF counts time in hundredths of a second. Rounding every frame by itself
+    /// adds up: 30 frames a second would play 11% too fast. So what one frame loses
+    /// goes to the next, and no frame is more than a hundredth off.
+    private func storable(_ delay: Double) -> Double {
+        let wanted = AnimationOutput.clampedDelay(delay) * 100
+        // Browsers slow a frame of 1 down to 10, so only one that short may become it.
+        let shortest = min(wanted.rounded(), 2)
+        let longest = (AnimationOutput.maxFrameDelay * 100).rounded()
+        let stored = min(max((wanted + owed).rounded(), shortest), longest)
+        owed = min(max(wanted + owed - stored, -0.5), 0.5)
+        return stored / 100
+    }
+
     func add(_ frame: CGImage, delay: Double) throws {
-        let delay = AnimationOutput.clampedDelay(delay)
+        let delay = storable(delay)
         let properties: [String: Any] = [
             kCGImagePropertyGIFDictionary as String: [
                 kCGImagePropertyGIFDelayTime as String: delay,
@@ -107,7 +124,9 @@ final class GIFSink: AnimationSink {
 
     func finish() throws {
         guard frameCount > 0 else { throw ProcessingFailure.noFramesExtracted }
-        guard CGImageDestinationFinalize(destination) else {
+        // The system reports success even when the last few kilobytes did not fit on the
+        // disk. A complete GIF ends with the end of a block and the end of the file.
+        guard CGImageDestinationFinalize(destination), FileService.file(url, endsWith: Data([0x00, 0x3B])) else {
             throw ProcessingFailure.cannotWriteVideo
         }
     }

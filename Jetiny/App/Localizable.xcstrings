@@ -1,6 +1,36 @@
 {
   "sourceLanguage": "zh-Hant",
   "strings": {
+    "%lld 個 SVG 檔沒有加入：統一版面不支援 SVG。請先在「圖片壓縮」轉成 PNG，再加進來。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld SVG file(s) were not added. Layout does not support SVG. Convert them to PNG in Compress first, then add those."
+          }
+        }
+      }
+    },
+    "%lld 個 TTC／OTC 檔沒有加入：這種檔一個裡面有多個字體，目前不支援。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld TTC/OTC file(s) were not added. These hold several fonts in one file, which is not supported."
+          }
+        }
+      }
+    },
+    "%lld 個 WOFF2 檔沒有加入：\n這個 macOS 版本讀它有安全漏洞。\n更新到 15.8.3、26.7.3、27.2.1\n或更新的版本就能加入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld WOFF2 file(s) were not added. This version of macOS has a security flaw in opening WOFF2. Update to macOS 15.8.3, 26.7.3, 27.2.1 or later."
+          }
+        }
+      }
+    },
     "%lld 個動態圖片": {
       "localizations": {
         "en": {
@@ -17,6 +47,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld video(s)"
+          }
+        }
+      }
+    },
+    "%lld 個本來就是這個格式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld already in this format"
+          }
+        }
+      }
+    },
+    "%lld 個檔名會以「.」開頭，在 Finder 會看不到，無法開始": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld filename(s) would start with a dot and be hidden in Finder. Cannot proceed."
           }
         }
       }
@@ -81,6 +131,16 @@
         }
       }
     },
+    "%lld 已取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cancelled"
+          }
+        }
+      }
+    },
     "%lld 張圖片": {
       "localizations": {
         "en": {
@@ -121,7 +181,7 @@
         }
       }
     },
-    "(增大 %@%)": {
+    "(增大 %@%%)": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -131,7 +191,7 @@
         }
       }
     },
-    "(壓縮 %@%)": {
+    "(壓縮 %@%%)": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -201,6 +261,16 @@
         }
       }
     },
+    "ICO 尺寸": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icon Sizes"
+          }
+        }
+      }
+    },
     "JPEG 不支援透明背景，透明區域會變成白色": {
       "localizations": {
         "en": {
@@ -251,6 +321,56 @@
         }
       }
     },
+    "SVG 寬度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SVG Width"
+          }
+        }
+      }
+    },
+    "SVG 引用了外部的圖片、字型或樣式，轉出來會不完整": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SVG refers to images, fonts or styles outside the file, so the result would be incomplete"
+          }
+        }
+      }
+    },
+    "SVG 沒有固定像素，高度會照比例": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SVG has no fixed size. Height is proportional."
+          }
+        }
+      }
+    },
+    "SVG 沒有畫出任何內容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SVG draws nothing"
+          }
+        }
+      }
+    },
+    "WebP 每邊最多 16383 px，請設定最大寬度或改用其他格式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WebP allows at most 16383 px per side. Set a maximum width or choose another format."
+          }
+        }
+      }
+    },
     "WebP 編碼失敗：%@": {
       "localizations": {
         "en": {
@@ -267,6 +387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This iCloud file has not been downloaded. Please download it in Finder first."
+          }
+        }
+      }
+    },
+    "一個檔裡有多個字體（TTC），目前不支援": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holds several fonts in one file (TTC), which is not supported"
           }
         }
       }
@@ -301,12 +431,32 @@
         }
       }
     },
+    "不加 _jetiny 後綴": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't add the _jetiny suffix"
+          }
+        }
+      }
+    },
     "不支援的輸出格式": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Unsupported output format"
+          }
+        }
+      }
+    },
+    "不是字體檔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a font file"
           }
         }
       }
@@ -337,6 +487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Concurrency"
+          }
+        }
+      }
+    },
+    "互換名稱的檔案沒改成，已保留原名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A file it trades names with could not be renamed, so this one kept its name"
           }
         }
       }
@@ -451,6 +611,16 @@
         }
       }
     },
+    "全部移除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove All"
+          }
+        }
+      }
+    },
     "全部結果": {
       "localizations": {
         "en": {
@@ -537,6 +707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add after filename (before extension)"
+          }
+        }
+      }
+    },
+    "動作": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action"
           }
         }
       }
@@ -711,6 +891,16 @@
         }
       }
     },
+    "哪一邊": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side"
+          }
+        }
+      }
+    },
     "啟用文字陰影": {
       "localizations": {
         "en": {
@@ -766,7 +956,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image Compression"
+            "value": "Compress"
           }
         }
       }
@@ -791,6 +981,16 @@
         }
       }
     },
+    "圖片比勾選的 ICO 尺寸都小": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image is smaller than every selected icon size"
+          }
+        }
+      }
+    },
     "圖片設定": {
       "localizations": {
         "en": {
@@ -807,6 +1007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show in Finder"
+          }
+        }
+      }
+    },
+    "在最後加上流水號": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a number at the end"
           }
         }
       }
@@ -911,6 +1121,56 @@
         }
       }
     },
+    "字體檔太大（上限 256 MB）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The font file is too large (limit 256 MB)"
+          }
+        }
+      }
+    },
+    "字體檔損壞或不完整": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The font file is damaged or incomplete"
+          }
+        }
+      }
+    },
+    "字體轉檔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonts"
+          }
+        }
+      }
+    },
+    "它的前面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before It"
+          }
+        }
+      }
+    },
+    "它的後面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After It"
+          }
+        }
+      }
+    },
     "完成": {
       "localizations": {
         "en": {
@@ -987,6 +1247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No images yet"
+          }
+        }
+      }
+    },
+    "尚未加入字體": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Fonts Added"
           }
         }
       }
@@ -1121,6 +1391,16 @@
         }
       }
     },
+    "從": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count From"
+          }
+        }
+      }
+    },
     "復原": {
       "localizations": {
         "en": {
@@ -1176,7 +1456,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batch Rename"
+            "value": "Rename"
           }
         }
       }
@@ -1241,12 +1521,42 @@
         }
       }
     },
+    "拖放字體到左側，或使用選單開啟檔案": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop fonts on the left, or open files from the menu"
+          }
+        }
+      }
+    },
+    "拖放字體到這裡": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop fonts here"
+          }
+        }
+      }
+    },
     "拖放更多圖片": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Drop more images"
+          }
+        }
+      }
+    },
+    "拖放更多字體": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop more fonts"
           }
         }
       }
@@ -1281,6 +1591,16 @@
         }
       }
     },
+    "指定位置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Position"
+          }
+        }
+      }
+    },
     "排版中...": {
       "localizations": {
         "en": {
@@ -1307,6 +1627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Near White"
+          }
+        }
+      }
+    },
+    "插入文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert Text"
           }
         }
       }
@@ -1347,6 +1677,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Placement"
+          }
+        }
+      }
+    },
+    "支援 TTF、OTF、WOFF": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supports TTF, OTF and WOFF"
+          }
+        }
+      }
+    },
+    "支援 TTF、OTF、WOFF、WOFF2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supports TTF, OTF, WOFF and WOFF2"
           }
         }
       }
@@ -1521,6 +1871,16 @@
         }
       }
     },
+    "有些檔案沒有加入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some files were not added"
+          }
+        }
+      }
+    },
     "未改變": {
       "localizations": {
         "en": {
@@ -1591,12 +1951,32 @@
         }
       }
     },
+    "檔名以「.」開頭，在 Finder 會看不到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filename starts with a dot and would be hidden in Finder"
+          }
+        }
+      }
+    },
     "檔名含有非法字元（/ 或 :）": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Filename contains illegal characters (/ or :)"
+          }
+        }
+      }
+    },
+    "檔名沒有那麼長": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filename is too short"
           }
         }
       }
@@ -1617,6 +1997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filename exceeds 255-byte limit (%lld bytes)"
+          }
+        }
+      }
+    },
+    "檔名跟原檔一樣，只換副檔名；已經有同名檔案時會加上編號": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files keep their name with a new extension. If that name is taken, a number is added"
           }
         }
       }
@@ -1691,12 +2081,32 @@
         }
       }
     },
+    "正在取消...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling..."
+          }
+        }
+      }
+    },
     "正在重新命名...": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Renaming..."
+          }
+        }
+      }
+    },
+    "每勾一種格式，每個字體就多一個檔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each format adds one file per font"
           }
         }
       }
@@ -1711,12 +2121,32 @@
         }
       }
     },
+    "比原圖大的尺寸會略過；不是正方形的圖會補上透明邊": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sizes larger than the original are skipped. Images that aren't square get transparent edges."
+          }
+        }
+      }
+    },
     "水平": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Horizontal"
+          }
+        }
+      }
+    },
+    "沒改成，檔案目前叫「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not be renamed. The file is currently named “%@”"
           }
         }
       }
@@ -1797,6 +2227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No image to preview"
+          }
+        }
+      }
+    },
+    "無法壓縮字體": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The font could not be compressed"
           }
         }
       }
@@ -2011,12 +2451,62 @@
         }
       }
     },
+    "移除字數": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How Many"
+          }
+        }
+      }
+    },
+    "移除幾個字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Some"
+          }
+        }
+      }
+    },
     "空格": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Space"
+          }
+        }
+      }
+    },
+    "第 %lld 位本身和副檔名都會保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Character %lld itself and the extension are always kept"
+          }
+        }
+      }
+    },
+    "第三方授權": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Third-Party Licenses"
+          }
+        }
+      }
+    },
+    "第幾位": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Character"
           }
         }
       }
@@ -2051,12 +2541,42 @@
         }
       }
     },
+    "結尾數": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        }
+      }
+    },
     "統一版面": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unify Layout"
+            "value": "Layout"
+          }
+        }
+      }
+    },
+    "網頁用，檔案最小，現在的瀏覽器都支援": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For the web. The smallest, and every current browser supports it"
+          }
+        }
+      }
+    },
+    "網頁用，給很舊的瀏覽器": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For the web, for very old browsers"
           }
         }
       }
@@ -2211,6 +2731,16 @@
         }
       }
     },
+    "要插入的文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text to insert"
+          }
+        }
+      }
+    },
     "解析度": {
       "localizations": {
         "en": {
@@ -2261,6 +2791,16 @@
         }
       }
     },
+    "請至少選一種格式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose at least one format"
+          }
+        }
+      }
+    },
     "請輸入前綴或後綴": {
       "localizations": {
         "en": {
@@ -2271,12 +2811,32 @@
         }
       }
     },
+    "請輸入要插入的文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the text to insert"
+          }
+        }
+      }
+    },
     "請輸入要搜尋的文字": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Enter text to search for"
+          }
+        }
+      }
+    },
+    "讀不到浮水印圖片，請在浮水印設定選擇圖片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot read the watermark image. Choose one in the watermark settings."
           }
         }
       }
@@ -2296,7 +2856,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start Number"
+            "value": "Start At"
           }
         }
       }
@@ -2371,12 +2931,32 @@
         }
       }
     },
+    "輸出尺寸太大，請縮小 SVG 寬度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output is too large. Reduce the SVG width."
+          }
+        }
+      }
+    },
     "輸出格式": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Output Format"
+          }
+        }
+      }
+    },
+    "輸出檔名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File Name"
           }
         }
       }
@@ -2421,12 +3001,52 @@
         }
       }
     },
+    "輸出資料夾裡同名的檔案太多，找不到可用的檔名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many files with this name in the output folder. No free name was found."
+          }
+        }
+      }
+    },
     "輸出路徑": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Output Path"
+          }
+        }
+      }
+    },
+    "轉出的字體跟原檔不一致，沒有存檔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The result did not match the original, so it was not saved"
+          }
+        }
+      }
+    },
+    "轉檔中...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converting..."
+          }
+        }
+      }
+    },
+    "轉檔完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversion Complete"
           }
         }
       }
@@ -2481,12 +3101,32 @@
         }
       }
     },
+    "這個 macOS 版本讀 WOFF2 不安全，請先更新系統": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening WOFF2 is not safe on this macOS. Update it first"
+          }
+        }
+      }
+    },
     "連字號 -": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Hyphen -"
+          }
+        }
+      }
+    },
+    "遇到同名檔案會自動編號，不會覆蓋": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files with the same name are numbered, never overwritten"
           }
         }
       }
@@ -2517,6 +3157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select a folder containing images"
+          }
+        }
+      }
+    },
+    "選擇包含字體的資料夾": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose folders containing fonts"
           }
         }
       }
@@ -2571,6 +3221,16 @@
         }
       }
     },
+    "選擇要轉檔的字體": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose fonts to convert"
+          }
+        }
+      }
+    },
     "選擇要重新命名的檔案": {
       "localizations": {
         "en": {
@@ -2597,6 +3257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select output folder"
+          }
+        }
+      }
+    },
+    "還原成可以安裝的字體，類型照字體原本的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to an installable font, of the type it was made as"
           }
         }
       }
@@ -2721,12 +3391,32 @@
         }
       }
     },
+    "開始轉檔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert"
+          }
+        }
+      }
+    },
     "開始重新命名": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Start Renaming"
+          }
+        }
+      }
+    },
+    "開頭數": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
           }
         }
       }
@@ -2857,6 +3547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "(Skipped)"
+          }
+        }
+      }
+    },
+    "（跳過：不到 %lld 位）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(Skipped: under %lld characters)"
           }
         }
       }

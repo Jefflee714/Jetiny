@@ -3,6 +3,11 @@ build/
 DerivedData/
 *.xcuserdata
 *.xcworkspace
+!Jetiny.xcodeproj/project.xcworkspace/
+Jetiny.xcodeproj/project.xcworkspace/*
+!Jetiny.xcodeproj/project.xcworkspace/xcshareddata/
+Jetiny.xcodeproj/project.xcworkspace/xcshareddata/*
+!Jetiny.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 xcuserdata/
 
 # macOS
@@ -15,3 +20,7 @@ xcuserdata/
 
 # Temp
 *.tmp
+
+# Swift packages
+.swiftpm/
+.build/

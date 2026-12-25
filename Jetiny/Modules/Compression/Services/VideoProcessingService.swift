@@ -48,11 +48,14 @@ actor VideoProcessingService {
 
         // Prepare output paths
         let format = settings.outputVideoFormat
-        let outputURL = OutputPath.forSource(
-            sourceURL,
+        let reservation = try OutputPath.reserve(
+            for: sourceURL,
             format: format.fileExtension,
-            outputDirectory: settings.outputDirectoryURL
+            outputDirectory: settings.outputDirectoryURL,
+            addsSuffix: settings.addsNameSuffix
         )
+        defer { reservation.release() }
+        let outputURL = reservation.url
         let tempURL = FileService.tempDirectory.appendingPathComponent(UUID().uuidString + "." + format.fileExtension)
 
         // Videos loop forever, as GIFs made from them always have
@@ -66,9 +69,26 @@ actor VideoProcessingService {
 
         let frameDelay = 1.0 / fps
 
-        // Extract and add frames one by one with memory monitoring
+        // A long video takes far longer than anyone waits after pressing Cancel.
+        // Stopping is safe: nothing has reached the user's folder yet.
+        func stopIfCancelled() throws {
+            guard Task.isCancelled else { return }
+            FileService.removeUnfinished(tempURL)
+            throw CancellationError()
+        }
+
+        // All the times are handed over at once, so the video is decoded in one go.
+        // Asking for one frame after another starts over at a keyframe each time,
+        // which took most of the conversion.
+        let times = (0..<totalFrames).map { CMTime(seconds: Double($0) / fps, preferredTimescale: 600) }
+        var extraction = generator.images(for: times).makeAsyncIterator()
+        defer { generator.cancelAllCGImageGeneration() }
+
+        // Add frames one by one with memory monitoring
         var framesAdded = 0
-        for i in 0..<totalFrames {
+        for (i, time) in times.enumerated() {
+            try stopIfCancelled()
+
             // Check memory pressure every 50 frames — a GIF destination
             // retains all added frames until finalization
             if sink.buffersAllFrames && i > 0 && i % 50 == 0 {
@@ -79,12 +99,16 @@ actor VideoProcessingService {
                 }
             }
 
-            let time = CMTime(seconds: Double(i) / fps, preferredTimescale: 600)
-
+            // Now and then a frame of a large video cannot be decoded this way, but can
+            // when asked for by itself. Checking the time keeps the frames in the order
+            // they play, whatever order they arrive in.
+            let extracted = await extraction.next()
             let cgImage: CGImage
-            do {
-                (cgImage, _) = try await generator.image(at: time)
-            } catch {
+            if let extracted, extracted.requestedTime == time, let image = try? extracted.image {
+                cgImage = image
+            } else if let image = try? await generator.image(at: time).image {
+                cgImage = image
+            } else {
                 continue // Skip frames that fail to extract
             }
             do {
@@ -98,6 +122,9 @@ actor VideoProcessingService {
             progressHandler(Double(i + 1) / Double(totalFrames))
         }
 
+        // Cancelling makes the frame being extracted fail, which may be the last one.
+        try stopIfCancelled()
+
         guard framesAdded > 0 else {
             try? FileManager.default.removeItem(at: tempURL)
             throw ProcessingFailure.noFramesExtracted
@@ -105,6 +132,7 @@ actor VideoProcessingService {
 
         do {
             try sink.finish()
+            try Task.checkCancellation()
         } catch {
             try? FileManager.default.removeItem(at: tempURL)
             throw error

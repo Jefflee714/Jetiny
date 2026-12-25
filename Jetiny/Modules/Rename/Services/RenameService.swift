@@ -8,11 +8,19 @@ struct RenamePreview: Identifiable, Equatable {
     let newName: String
     let hasConflict: Bool       // 批次內多個檔案產生相同名稱
     let existsOnDisk: Bool      // 目標檔名在磁碟上已存在
-    let isSkipped: Bool
+    let skipReason: RenameSkipReason?
     let isEmpty: Bool
     let isUnchanged: Bool
     let hasIllegalChars: Bool
     let isTooLong: Bool
+    let startsWithDot: Bool     // 改完會變成隱藏檔
+
+    /// Both names in pieces, for showing what changes. Empty in the modes that do
+    /// not work by position.
+    let originalParts: [RenameNamePart]
+    let newParts: [RenameNamePart]
+
+    var isSkipped: Bool { skipReason != nil }
 }
 
 // MARK: - Undo Record
@@ -27,6 +35,7 @@ struct RenameUndoRecord: Sendable {
 struct RenameResult: Identifiable {
     let id = UUID()
     let originalURL: URL
+    /// Where the file is now, when that is no longer `originalURL`.
     let newURL: URL?
     let status: RenameResultStatus
 }
@@ -48,8 +57,17 @@ enum RenameService {
     ///
     /// The walk itself lives in `FileDiscovery`; accepting everything is the
     /// only part specific to this module, and it is the closure below.
+    ///
+    /// The result is sorted the way Finder sorts names, folder by folder. Neither
+    /// a folder's contents nor dropped files arrive in any particular order, and
+    /// here the order decides which file gets which number.
     static func discoverFiles(at urls: [URL]) -> [RenameItem] {
-        FileDiscovery.discover(at: urls) { RenameItem(url: $0) }
+        FileDiscovery.discover(at: urls) { RenameItem(url: $0) }.sorted { a, b in
+            let folders = a.directoryURL.path.localizedStandardCompare(b.directoryURL.path)
+            return folders == .orderedSame
+                ? a.fileName.localizedStandardCompare(b.fileName) == .orderedAscending
+                : folders == .orderedAscending
+        }
     }
 
     // MARK: - Filename Validation
@@ -112,26 +130,43 @@ enum RenameService {
     /// stats the disk, so the same inputs can give different answers over time.
     static func generatePreviews(items: [RenameItem], settings: RenameSettings) -> [RenamePreview] {
         // Step 1: Compute new names
-        var rawPreviews: [(item: RenameItem, newStem: String, skipped: Bool)] = []
+        var rawPreviews: [(item: RenameItem, newStem: String, skipReason: RenameSkipReason?, parts: [RenameNamePart])] = []
+        var numberedCount = 0
 
         for (index, item) in items.enumerated() {
             switch settings.mode {
             case .format:
                 let stem = formatName(index: index, settings: settings.formatSettings)
-                rawPreviews.append((item, stem, false))
+                rawPreviews.append((item, stem, nil, []))
 
             case .replaceText:
                 let result = replaceName(item: item, settings: settings.replaceSettings)
-                rawPreviews.append((item, result.stem, result.skipped))
+                rawPreviews.append((item, result.stem, result.skipped ? .searchTextNotFound : nil, []))
 
             case .addText:
                 let stem = addTextName(item: item, settings: settings.addTextSettings)
-                rawPreviews.append((item, stem, false))
+                rawPreviews.append((item, stem, nil, []))
+
+            case .position:
+                let position = settings.positionSettings
+                guard var parts = PositionEdit.parts(of: item.nameWithoutExtension, settings: position) else {
+                    rawPreviews.append((item, item.nameWithoutExtension, .nameTooShort, []))
+                    continue
+                }
+                if position.addsNumber {
+                    let number = sequenceNumber(
+                        index: numberedCount, start: position.startNumber, digits: position.digitCount
+                    )
+                    parts.append(RenameNamePart(text: position.separator + number, kind: .inserted))
+                    numberedCount += 1
+                }
+                let stem = parts.filter { $0.kind != .removed }.map(\.text).joined()
+                rawPreviews.append((item, stem, nil, parts))
             }
         }
 
         // Step 2: Build full filenames and detect issues
-        var fullNames: [(item: RenameItem, newName: String, skipped: Bool, isEmpty: Bool, isUnchanged: Bool, hasIllegalChars: Bool, isTooLong: Bool)] = []
+        var fullNames: [(item: RenameItem, newName: String, skipReason: RenameSkipReason?, skipped: Bool, isEmpty: Bool, isUnchanged: Bool, hasIllegalChars: Bool, isTooLong: Bool, startsWithDot: Bool, parts: [RenameNamePart])] = []
 
         for entry in rawPreviews {
             let trimmedStem = entry.newStem.trimmingCharacters(in: .whitespaces)
@@ -143,14 +178,18 @@ enum RenameService {
                 newName = trimmedStem.isEmpty ? "" : "\(trimmedStem).\(ext)"
             }
 
-            let isEmpty = trimmedStem.isEmpty && !entry.skipped
+            let skipped = entry.skipReason != nil
+            let isEmpty = trimmedStem.isEmpty && !skipped
             let isUnchanged = newName == entry.item.fileName
 
             // Validate filename
-            let hasIllegal = !entry.skipped && !isEmpty && !isUnchanged && containsIllegalChars(newName)
-            let tooLong = !entry.skipped && !isEmpty && !isUnchanged && isFileNameTooLong(newName)
+            let hasIllegal = !skipped && !isEmpty && !isUnchanged && containsIllegalChars(newName)
+            let tooLong = !skipped && !isEmpty && !isUnchanged && isFileNameTooLong(newName)
+            // Cutting a name in the middle easily leaves a dot in front; "v1.2" is enough.
+            let turnsHidden = settings.mode == .position && !skipped && !isEmpty
+                && newName.hasPrefix(".") && !entry.item.fileName.hasPrefix(".")
 
-            fullNames.append((entry.item, newName, entry.skipped, isEmpty, isUnchanged, hasIllegal, tooLong))
+            fullNames.append((entry.item, newName, entry.skipReason, skipped, isEmpty, isUnchanged, hasIllegal, tooLong, turnsHidden, entry.parts))
         }
 
         // Step 3: Detect conflicts (same directory + same new name, case-insensitive)
@@ -177,11 +216,15 @@ enum RenameService {
         // Exempting every source URL regardless was a preview that went green and
         // then failed on execution, which is the one thing the preview exists to
         // prevent.
-        var movingSourceURLs: Set<URL> = []
+        //
+        // Compared the way the volume compares names, or `IMG_01` would look taken
+        // by an `img_01` that is on its way out.
+        var names = RenameNameKeys()
+        var movingSources: Set<String> = []
         for (entry, hasConflict) in zip(fullNames, conflicts)
         where !entry.skipped && !entry.isEmpty && !entry.isUnchanged
-            && !entry.hasIllegalChars && !entry.isTooLong && !hasConflict {
-            movingSourceURLs.insert(entry.item.url)
+            && !entry.hasIllegalChars && !entry.isTooLong && !entry.startsWithDot && !hasConflict {
+            movingSources.insert(names.key(for: entry.item.url))
         }
 
         return zip(fullNames, conflicts).map { (entry, hasConflict) in
@@ -191,7 +234,7 @@ enum RenameService {
             if !entry.skipped && !entry.isEmpty && !entry.isUnchanged && !hasConflict {
                 let targetURL = entry.item.directoryURL.appendingPathComponent(entry.newName)
                 existsOnDisk = fm.fileExists(atPath: targetURL.path)
-                    && !movingSourceURLs.contains(targetURL)
+                    && !movingSources.contains(names.key(for: targetURL))
                     && !isCaseOnlySelfRename(source: entry.item.url, target: targetURL)
             } else {
                 existsOnDisk = false
@@ -202,20 +245,35 @@ enum RenameService {
                 newName: entry.newName,
                 hasConflict: hasConflict,
                 existsOnDisk: existsOnDisk,
-                isSkipped: entry.skipped,
+                skipReason: entry.skipReason,
                 isEmpty: entry.isEmpty,
                 isUnchanged: entry.isUnchanged,
                 hasIllegalChars: entry.hasIllegalChars,
-                isTooLong: entry.isTooLong
+                isTooLong: entry.isTooLong,
+                startsWithDot: entry.startsWithDot,
+                originalParts: entry.parts.isEmpty ? [] : entry.parts.filter { $0.kind != .inserted }
+                    + keptEnding(String(entry.item.fileName.dropFirst(entry.item.nameWithoutExtension.count))),
+                newParts: entry.parts.isEmpty ? [] : entry.parts.filter { $0.kind != .removed }.trimmingWhitespace()
+                    + keptEnding(entry.item.fileExtension.isEmpty ? "" : ".\(entry.item.fileExtension)")
             )
         }
     }
 
     // MARK: - Name Computation Helpers
 
+    private static func keptEnding(_ text: String) -> [RenameNamePart] {
+        text.isEmpty ? [] : [RenameNamePart(text: text, kind: .kept)]
+    }
+
+    private static func sequenceNumber(index: Int, start: Int, digits: Int) -> String {
+        // `%ld`, not `%d`: the latter cuts anything above 2,147,483,647 short, and a
+        // start number written as a date and time is above that. Wrapping instead of
+        // trapping at the very top keeps a mistyped number from ending the app.
+        String(format: "%0\(digits)ld", start &+ index)
+    }
+
     private static func formatName(index: Int, settings: FormatSettings) -> String {
-        let number = settings.startNumber + index
-        let padded = String(format: "%0\(settings.digitCount)d", number)
+        let padded = sequenceNumber(index: index, start: settings.startNumber, digits: settings.digitCount)
         if settings.customText.isEmpty {
             return padded
         }
@@ -252,130 +310,71 @@ enum RenameService {
 
     // MARK: - Execution
 
-    /// Execute file renames sequentially. Returns results for each preview.
+    /// Rename the files. Results are in the order of `previews`, whatever order the
+    /// files had to be handled in.
     static func executeRenames(previews: [RenamePreview]) -> [RenameResult] {
-        let fm = FileManager.default
-        var results: [RenameResult] = []
-
-        for preview in previews {
-            // Skip items that shouldn't be renamed
-            if preview.isSkipped {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .skipped(reason: .searchTextNotFound)
-                ))
-                continue
-            }
-
-            if preview.isEmpty {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .skipped(reason: .emptyName)
-                ))
-                continue
-            }
-
-            if preview.hasConflict {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .skipped(reason: .nameConflictInBatch)
-                ))
-                continue
-            }
-
-            if preview.existsOnDisk {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .failed(reason: .targetExistsOnDisk)
-                ))
-                continue
-            }
-
-            if preview.isUnchanged {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .skipped(reason: .nameUnchanged)
-                ))
-                continue
-            }
-
-            if preview.hasIllegalChars {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .failed(reason: .illegalCharacters)
-                ))
-                continue
-            }
-
-            if preview.isTooLong {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .failed(reason: .nameTooLong)
-                ))
-                continue
-            }
-
-            // Execute rename
-            let newURL = preview.item.directoryURL.appendingPathComponent(preview.newName)
-
-            // Check if destination already exists on disk. A case-only rename of a
-            // file onto itself is not an existing destination — see
-            // `isCaseOnlySelfRename`. This must stay in step with the identical
-            // exemption in `generatePreviews`, or the preview passes and this fails.
-            if fm.fileExists(atPath: newURL.path),
-               !isCaseOnlySelfRename(source: preview.item.url, target: newURL) {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .failed(reason: .targetFileExists)
-                ))
-                continue
-            }
-
-            do {
-                try fm.moveItem(at: preview.item.url, to: newURL)
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: newURL,
-                    status: .success
-                ))
-            } catch {
-                results.append(RenameResult(
-                    originalURL: preview.item.url,
-                    newURL: nil,
-                    status: .failed(reason: .underlying(error.localizedDescription))
-                ))
-            }
+        let refusals = previews.map(refusal)
+        let ready = previews.indices.filter { refusals[$0] == nil }
+        let moves = ready.map { index in
+            let item = previews[index].item
+            return RenameMover.Move(
+                source: item.url,
+                target: item.directoryURL.appendingPathComponent(previews[index].newName)
+            )
         }
 
+        var results = zip(previews, refusals).map { preview, refusal in
+            RenameResult(
+                originalURL: preview.item.url,
+                newURL: nil,
+                status: refusal ?? .skipped(reason: .nameUnchanged)     // Replaced below.
+            )
+        }
+        for ((index, move), outcome) in zip(zip(ready, moves), RenameMover.run(moves)) {
+            switch outcome {
+            case .moved:
+                results[index] = RenameResult(originalURL: move.source, newURL: move.target, status: .success)
+            case .failed(let reason):
+                results[index] = RenameResult(originalURL: move.source, newURL: nil, status: .failed(reason: reason))
+            case .stranded(let url):
+                results[index] = RenameResult(
+                    originalURL: move.source,
+                    newURL: url,
+                    status: .failed(reason: .leftUnderTemporaryName(url.lastPathComponent))
+                )
+            }
+        }
         return results
+    }
+
+    /// Why a file is not to be touched, or `nil` when it should be renamed.
+    private static func refusal(_ preview: RenamePreview) -> RenameResultStatus? {
+        if let reason = preview.skipReason { return .skipped(reason: reason) }
+        if preview.isEmpty { return .skipped(reason: .emptyName) }
+        if preview.hasConflict { return .skipped(reason: .nameConflictInBatch) }
+        if preview.existsOnDisk { return .failed(reason: .targetExistsOnDisk) }
+        if preview.isUnchanged { return .skipped(reason: .nameUnchanged) }
+        if preview.hasIllegalChars { return .failed(reason: .illegalCharacters) }
+        if preview.isTooLong { return .failed(reason: .nameTooLong) }
+        if preview.startsWithDot { return .failed(reason: .startsWithDot) }
+        return nil
     }
 
     // MARK: - Undo
 
-    /// Reverse a batch of renames. Returns the number of successfully reverted files.
-    static func undoRenames(record: RenameUndoRecord) -> (reverted: Int, failed: Int) {
-        let fm = FileManager.default
-        var reverted = 0
-        var failed = 0
-
-        // Reverse in opposite order to handle any potential dependencies
-        for entry in record.entries.reversed() {
-            do {
-                try fm.moveItem(at: entry.newURL, to: entry.originalURL)
-                reverted += 1
-            } catch {
-                failed += 1
+    /// Reverse a batch of renames. For every entry, in order: where the file is now
+    /// and whether that is its original name.
+    ///
+    /// Undoing meets the same names-in-use problem as renaming, so it goes through
+    /// the same place.
+    static func undoRenames(record: RenameUndoRecord) -> [(currentURL: URL, reverted: Bool)] {
+        let moves = record.entries.map { RenameMover.Move(source: $0.newURL, target: $0.originalURL) }
+        return zip(moves, RenameMover.run(moves)).map { move, outcome in
+            switch outcome {
+            case .moved:             (move.target, true)
+            case .failed:            (move.source, false)
+            case .stranded(let url): (url, false)
             }
         }
-
-        return (reverted, failed)
     }
 }

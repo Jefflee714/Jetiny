@@ -58,6 +58,13 @@ struct CanvasSettings: Sendable, Equatable {
     /// the far edge of a grid tile while the written file had it at 0.70 across.
     private(set) var canvasScale: Double = 1
 
+    /// The output multiplier of the file a thumbnail stands for. 1 in the real rules,
+    /// whose canvas already includes it. See `ownSizeScale`.
+    private(set) var fileMultiplier = 1
+
+    /// Whether these are rules for the grid rather than for a file.
+    private(set) var isThumbnail = false
+
     // MARK: Placement
 
     var padding = EdgeInsetsPx(uniform: 40)
@@ -128,6 +135,8 @@ struct CanvasSettings: Sendable, Equatable {
     func thumbnailRules(maxSide: Int) -> CanvasSettings {
         var rules = self
         rules.scaleMultiplier = 1
+        rules.fileMultiplier = max(1, scaleMultiplier)
+        rules.isThumbnail = true
 
         let longest = max(canvasWidth, canvasHeight)
         guard longest > maxSide, longest > 0, maxSide > 0 else { return rules }
@@ -146,6 +155,20 @@ struct CanvasSettings: Sendable, Equatable {
     }
 
     // MARK: Derived
+
+    /// The scale at which artwork has the size it has in the source, which is as large
+    /// as it gets when it is not to be enlarged.
+    ///
+    /// Not simply 1. A large source is decoded to fewer pixels than it has, so its
+    /// artwork came out smaller than it is. And a thumbnail has a smaller canvas and
+    /// never the output multiplier, so a small logo filled a tile of the grid and was a
+    /// speck in the file.
+    ///
+    /// - Parameters: the longest side of the source, and of what it was decoded to.
+    func ownSizeScale(sourceSide: Int, decodedSide: Int) -> Double {
+        guard decodedSide > 0 else { return 1 }
+        return canvasScale / Double(fileMultiplier) * Double(sourceSide) / Double(decodedSide)
+    }
 
     /// Actual output dimensions in pixels.
     var outputSize: CGSize {

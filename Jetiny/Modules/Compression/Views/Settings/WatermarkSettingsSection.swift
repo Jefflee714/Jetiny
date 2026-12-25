@@ -307,11 +307,12 @@ struct WatermarkSettingsSection: View {
 
             let settings = appVM.settings.watermark
             let result: NSImage? = await Task.detached(priority: .medium) {
-                guard let thumbnail = CGImage.thumbnail(from: url, maxPixelSize: 400) else {
+                guard let thumbnail = await MediaThumbnail.load(from: url, maxPixelSize: 400) else {
                     return nil
                 }
-                let watermarked = WatermarkService.applyWatermark(to: thumbnail, settings: settings)
-                return NSImage(cgImage: watermarked)
+                // Without a picture to put on it yet, the image is shown as it is.
+                let watermarked = try? WatermarkService.applyWatermark(to: thumbnail, settings: settings)
+                return NSImage(cgImage: watermarked ?? thumbnail)
             }.value
 
             if !Task.isCancelled {

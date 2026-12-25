@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CanvasDetailView: View {
     @Environment(CanvasViewModel.self) private var appVM
+    @Environment(\.locale) private var locale
 
     /// Height given to the single preview. The grid takes whatever is left.
     @State private var previewHeight: CGFloat = 320
@@ -16,7 +17,7 @@ struct CanvasDetailView: View {
             }
         } else {
             GeometryReader { proxy in
-                if proxy.size.width >= Self.sideBySideMinWidth {
+                if proxy.size.width >= sideBySideMinWidth {
                     sideBySide
                 } else {
                     stacked
@@ -52,11 +53,17 @@ struct CanvasDetailView: View {
     /// Fixed width for the rules. Fixed rather than proportional so that every
     /// extra pixel of window width goes to the left side, which is the part that
     /// can use it.
-    private static let rulesColumnWidth: CGFloat = 340
+    ///
+    /// Chinese labels are short enough for a narrow column. Other languages get
+    /// what English needs: the controls in there do not shrink, so in a column
+    /// that is too narrow they stick out of it on both sides.
+    private var rulesColumnWidth: CGFloat { hasCompactLabels ? 340 : 490 }
 
     /// Narrowest the left side can get before the grid stops fitting a sensible
-    /// number of tiles per row.
-    private static let contentColumnMinWidth: CGFloat = 340
+    /// number of tiles per row, or its header stops fitting on one line.
+    private var contentColumnMinWidth: CGFloat { hasCompactLabels ? 340 : 550 }
+
+    private var hasCompactLabels: Bool { locale.language.languageCode == .chinese }
 
     /// Floors for the two panes, so neither can be dragged out of existence.
     private static let minPreviewHeight: CGFloat = 160
@@ -70,8 +77,9 @@ struct CanvasDetailView: View {
     /// Below this the two columns would squeeze each other and the rules would
     /// start truncating, so the layout falls back to stacking. Derived from what
     /// the two columns actually need rather than picked by eye.
-    private static let sideBySideMinWidth: CGFloat =
+    private var sideBySideMinWidth: CGFloat {
         contentColumnMinWidth + 20 + rulesColumnWidth + 40
+    }
 
     /// The one image and the whole set, with a labelled draggable divider.
     ///
@@ -137,7 +145,7 @@ struct CanvasDetailView: View {
                         // Keeps the group boxes clear of the overlay scroller.
                         .padding(.trailing, 4)
                 }
-                .frame(width: Self.rulesColumnWidth)
+                .frame(width: rulesColumnWidth)
             }
         }
         .padding(20)

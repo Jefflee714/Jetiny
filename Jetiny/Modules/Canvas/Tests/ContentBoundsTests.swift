@@ -140,7 +140,7 @@ struct ContentBoundsTests {
 
     // MARK: - Automatic mode
 
-    @Test("Auto uses the alpha channel when the file has one")
+    @Test("Auto uses transparency when the image has any")
     func autoPrefersAlpha() throws {
         // White artwork on a transparent background: near-white trimming would
         // find nothing here, alpha finds the block.
@@ -148,7 +148,6 @@ struct ContentBoundsTests {
             (10...19).contains(x) && (10...19).contains(y) ? white : clear
         })
 
-        #expect(ContentBounds.hasAlphaChannel(image))
         let bounds = try #require(ContentBounds.detect(in: image, mode: .auto, tolerance: 0.02))
         #expect(bounds == CGRect(x: 10, y: 10, width: 10, height: 10))
     }
@@ -159,7 +158,17 @@ struct ContentBoundsTests {
             (10...19).contains(x) && (10...19).contains(y) ? black : white
         })
 
-        #expect(!ContentBounds.hasAlphaChannel(image))
+        let bounds = try #require(ContentBounds.detect(in: image, mode: .auto, tolerance: 0.02))
+        #expect(bounds == CGRect(x: 10, y: 10, width: 10, height: 10))
+    }
+
+    @Test("Auto trims a white background even when the file claims to have transparency")
+    func autoIgnoresAnUnusedAlphaChannel() throws {
+        let image = try #require(makeImage(width: 40, height: 40, alpha: true) { x, y in
+            (10...19).contains(x) && (10...19).contains(y) ? black : white
+        })
+
+        #expect(image.alphaInfo == .premultipliedLast)
         let bounds = try #require(ContentBounds.detect(in: image, mode: .auto, tolerance: 0.02))
         #expect(bounds == CGRect(x: 10, y: 10, width: 10, height: 10))
     }

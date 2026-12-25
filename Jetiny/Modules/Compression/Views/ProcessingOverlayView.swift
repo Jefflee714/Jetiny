@@ -57,10 +57,11 @@ private struct ProgressPanel: View {
             }
 
             // Cancel button
-            Button("取消") {
+            Button(appVM.batchService.isCancelling ? "正在取消..." : "取消") {
                 appVM.cancelProcessing()
             }
             .buttonStyle(.bordered)
+            .disabled(appVM.batchService.isCancelling)
         }
         .padding(40)
         .background {
@@ -108,7 +109,9 @@ private struct ResultsPanel: View {
                 let savedPercent = Double(bs.totalSavedBytes) / Double(bs.totalOriginalSize) * 100
                 HStack {
                     Text("\(bs.totalOriginalSize.formattedFileSize) → \(bs.totalCompressedSize.formattedFileSize)")
-                    if savedPercent > 0 {
+                    if bs.tasks.contains(where: { $0.mediaItem.isSVG }) {
+                        // An SVG has no pixels to compare with, and would distort the total.
+                    } else if savedPercent > 0 {
                         Text("(壓縮 \(String(format: "%.0f", savedPercent))%)")
                             .foregroundStyle(.green)
                     } else if savedPercent < 0 {

@@ -47,6 +47,7 @@ enum CanvasLayout {
         padding: EdgeInsetsPx,
         alignment: CanvasAlignment,
         allowUpscale: Bool,
+        ownSizeScale: Double = 1,
         override: ItemOverride = .none
     ) -> Placement {
 
@@ -66,7 +67,7 @@ enum CanvasLayout {
 
         // Without upscaling, a logo smaller than the safe box keeps its own size
         // rather than being blown up to fill it.
-        let baseScale = allowUpscale ? containScale : min(containScale, 1.0)
+        let baseScale = allowUpscale ? containScale : min(containScale, ownSizeScale)
         let scale = baseScale * (override.scale ?? 1.0)
 
         guard scale.isFinite, scale > 0 else { return degenerate(in: canvas) }

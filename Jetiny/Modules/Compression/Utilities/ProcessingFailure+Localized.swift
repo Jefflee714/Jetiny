@@ -18,6 +18,14 @@ extension ProcessingFailure {
         case .unsupportedOutputFormat:    L("不支援的輸出格式")
         case .webpEncodingFailed(let detail):
             L("WebP 編碼失敗：\(detail)")
+        case .tooLargeForWebP:            L("WebP 每邊最多 16383 px，請設定最大寬度或改用其他格式")
+        case .noIconSizeFits:             L("圖片比勾選的 ICO 尺寸都小")
+        case .watermarkImageUnreadable:   L("讀不到浮水印圖片，請在浮水印設定選擇圖片")
+
+        // SVG
+        case .svgNeedsOtherFiles:         L("SVG 引用了外部的圖片、字型或樣式，轉出來會不完整")
+        case .svgIsBlank:                 L("SVG 沒有畫出任何內容")
+        case .outputTooLarge:             L("輸出尺寸太大，請縮小 SVG 寬度")
 
         // Video
         case .cannotLoadVideo:            L("無法載入影片檔案")

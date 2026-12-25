@@ -19,6 +19,13 @@ final class CompressionBatchService {
 
     private let runner = BatchRunner()
 
+    /// What is being converted right now, to be able to stop it. The runner by itself
+    /// only keeps the rest from starting. Whatever does not look for a cancellation,
+    /// such as a still image, simply finishes; what does stop leaves nothing in the
+    /// user's folder, where files only ever arrive complete.
+    @ObservationIgnored
+    private var running: [UUID: Task<ProcessingResult, Error>] = [:]
+
     /// Order matters only in that the first processor claiming a file wins.
     private let processors: [any MediaProcessor] = [
         ImageProcessor(),
@@ -29,6 +36,9 @@ final class CompressionBatchService {
     // MARK: - Observable surface (unchanged for the UI)
 
     var isProcessing: Bool { runner.isRunning }
+    /// Asked to stop, but not there yet. The system writes out a finished GIF in one
+    /// go that cannot be interrupted, which takes seconds for a large one.
+    var isCancelling: Bool { runner.isRunning && runner.isCancellationRequested }
     var overallProgress: Double { runner.overallProgress }
     var completedCount: Int { runner.succeededCount }
     var failedCount: Int { runner.failedCount }
@@ -74,6 +84,7 @@ final class CompressionBatchService {
         for task in tasks where task.status.isPending {
             task.status = .cancelled
         }
+        for work in running.values { work.cancel() }
     }
 
     // MARK: - Unit construction
@@ -85,7 +96,7 @@ final class CompressionBatchService {
     ) -> BatchUnit {
         let item = task.mediaItem
         let processor = processors.first { $0.canHandle(item, settings: settings) }
-        let cost = processor?.cost(for: item) ?? .light
+        let cost = processor?.cost(for: item, settings: settings) ?? .light
 
         return BatchUnit(id: task.id, cost: cost) { [weak self] in
             guard let self else { return .skipped }
@@ -117,14 +128,23 @@ final class CompressionBatchService {
 
         task.status = .processing(progress: 0.0)
 
-        do {
-            let result = try await processor.process(task.mediaItem, settings: settings) { value in
+        let work = Task {
+            try await processor.process(task.mediaItem, settings: settings) { value in
                 Task { @MainActor in
                     Self.advanceProgress(of: task, to: value)
                 }
             }
+        }
+        running[task.id] = work
+        defer { running[task.id] = nil }
+
+        do {
+            let result = try await work.value
             task.status = .completed(result: result)
             return .succeeded
+        } catch is CancellationError {
+            task.status = .cancelled
+            return .skipped
         } catch {
             // Preserve our own cases; wrap anything from the system or a dependency.
             task.status = .failed(reason: .wrapping(error))
